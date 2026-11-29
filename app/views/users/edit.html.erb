@@ -1,0 +1,33 @@
+<% content_for :title, "Editar usuario" %>
+<%= render 'tree/header' %>
+<h1 class="page-title">Editar usuario</h1>
+
+<div style="padding:0 20px;max-width:400px;">
+  <%= form_for @user, url: user_path(@user), method: :patch do |f| %>
+    <% if @user.errors.any? %>
+      <div id="error_explanation" style="background:#fdecea;border:1px solid #f5c2c0;border-radius:3px;
+           padding:10px 12px;margin-bottom:16px;color:#900;font-size:13px;">
+        <ul style="margin:0;padding-left:18px;">
+          <% @user.errors.full_messages.each do |message| %>
+            <li><%= message %></li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <div class="field" style="margin-bottom:16px;">
+      <%= f.label :email, "Correo electrónico", style: "display:block;font-size:13px;color:#555;margin-bottom:5px;" %>
+      <%= f.email_field :email, style: "width:100%;padding:9px 10px;font:inherit;font-size:15px;border:1px solid #ccc;border-radius:3px;" %>
+    </div>
+
+    <div class="field" style="margin-bottom:16px;">
+      <%= f.label :person_id, "Persona", style: "display:block;font-size:13px;color:#555;margin-bottom:5px;" %>
+      <%= render "users/person_picker", f: f, current_person: @user.person, include_fallecidos: true %>
+    </div>
+
+    <div class="actions">
+      <%= f.submit "Guardar", class: "btn", style: "padding:8px 20px;background:#660033;color:#fff;border:none;border-radius:3px;font:inherit;font-size:15px;font-weight:800;cursor:pointer;" %>
+      <%= link_to "Cancelar", users_path, style: "margin-left:10px;" %>
+    </div>
+  <% end %>
+</div>

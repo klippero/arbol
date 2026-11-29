@@ -24,7 +24,9 @@
 </td>
         <td><%= link_to 'Show', people_photo %></td>
         <td><%= link_to 'Edit', edit_people_photo_path(people_photo) %></td>
-        <td><%= link_to 'Destroy', people_photo, method: :delete, data: { confirm: 'Are you sure?' } %></td>
+        <td><%= button_to 'Destroy', people_photo, method: :delete,
+              form: { style: 'display:inline;', onsubmit: "return confirm('Are you sure?');" },
+              style: 'background:none;border:none;color:#900;cursor:pointer;text-decoration:underline;font:inherit;padding:0;' %></td>
       </tr>
     <% end %>
   </tbody>

@@ -15,7 +15,8 @@ class Person < ApplicationRecord
         hermano: { masculino: "hermanos", femenino: "hermanas" },
         medio_hermano: { masculino: "½ hermanos", femenino: "½ hermanas" },
         primo: { masculino: "primos", femenino: "primas" },
-        primo2: { masculino: "primos segundos", femenino: "primas segundas" }
+        primo2: { masculino: "primos segundos", femenino: "primas segundas" },
+        primo3: { masculino: "primos terceros", femenino: "primas terceras" }
     }.freeze
 
     # ids de los ascendientes directos de una persona (padres, abuelos, bisabuelos...),
@@ -124,36 +125,84 @@ class Person < ApplicationRecord
         relatedness_to(root)[:blood]
     end
 
-    # camino más corto de "from" a "to" recorriendo solo enlaces padre/hijo/cónyuge, restringido a
-    # personas que ya cuentan como parientes de "from" (evita atajos por desconocidos de paso).
-    # Devuelve un array de pasos: [{ person:, tipo:, nivel: }, ...], donde el primer paso es "from"
-    # (tipo nil, nivel 0) y cada paso siguiente indica cómo se llega a esa persona desde la anterior:
-    # tipo es :sanguinea o :politica, y nivel es la generación relativa a "from" (negativo = hacia
-    # arriba/ascendientes, positivo = hacia abajo/descendientes, igual nivel = misma generación).
-    # Devuelve nil si no hay camino.
-    def self.path_between(from, to)
-        return nil unless from && to
-        return [{ person: from, tipo: nil, nivel: 0 }] if from == to
+    # uno o varios caminos más cortos de "from" a "to" recorriendo enlaces padre/hijo/cónyuge,
+    # restringido a personas que ya cuentan como parientes de "from" (evita atajos por desconocidos
+    # de paso). Cada camino es un array de pasos: [{ person:, tipo:, nivel: }, ...], donde el primer
+    # paso es "from" (tipo nil, nivel 0) y cada paso siguiente indica cómo se llega a esa persona
+    # desde la anterior: tipo es :sanguinea o :politica, y nivel es la generación relativa a "from"
+    # (negativo = hacia arriba/ascendientes, positivo = hacia abajo, igual = misma generación).
+    # Devuelve [] si no hay ningún camino.
+    #
+    # Dos personas pueden estar emparentadas de más de una forma a la vez:
+    # - por dos antepasados comunes distintos (p.ej. si los dos padres de alguien ya eran primos
+    #   entre sí, consanguinidad), lo que da dos caminos de sangre distintos e independientes
+    # - por sangre Y por matrimonio a la vez (p.ej. primos terceros por un lado, y a la vez cónyuge
+    #   de un primo por otro camino más corto)
+    # Si existe un camino puramente sanguíneo se devuelve siempre; si además hay OTRO camino de
+    # sangre que no comparta ninguna persona intermedia con el primero, se devuelve también; y si
+    # hay un camino distinto más corto que pase por un enlace político, igualmente. Si uno de los
+    # caminos es un matrimonio directo (from y to son cónyuges el uno del otro), se devuelve el
+    # primero: es la relación más inmediata y la que se espera ver antes que un parentesco lejano.
+    def self.paths_between(from, to)
+        return [] unless from && to
+        return [[{ person: from, tipo: nil, nivel: 0 }]] if from == to
 
+        caminos = []
+
+        sangre1 = bfs_path_between(from, to, solo_sangre: true)
+        caminos << sangre1 if sangre1
+
+        if sangre1
+            intermedios = sangre1.map { |paso| paso[:person].id }
+            sangre2 = bfs_path_between(from, to, solo_sangre: true, excluir: intermedios)
+            caminos << sangre2 if sangre2
+        end
+
+        completo = bfs_path_between(from, to, solo_sangre: false)
+        caminos << completo if completo
+
+        caminos = caminos.uniq { |camino| camino.map { |paso| paso[:person].id } }
+        caminos.sort_by { |camino| matrimonio_directo?(camino) ? 0 : 1 }
+    end
+
+    # true si "to" es, literalmente, cónyuge de "from" (camino de un solo paso político).
+    def self.matrimonio_directo?(camino)
+        camino.length == 2 && camino.last[:tipo] == :politica
+    end
+
+    def self.bfs_path_between(from, to, solo_sangre:, excluir: [])
         allowed = relatedness_to(from)[:all].to_set
+        allowed << from.id << to.id
+        excluir.each { |id| allowed.delete(id) }
         allowed << from.id << to.id
 
         visited = { from.id => true }
         predecessor = {}
+        # una persona a la que se llega BAJANDO (de padre/madre a hijo/a) no puede luego subir a
+        # OTRO progenitor suyo: ese salto equivale a "el cónyuge de quien baja", es decir, política,
+        # no sangre (p.ej. llegar a un primo y de ahí "subir" a su madre, que no es pariente de
+        # sangre sino solo la cónyuge de quien sí lo es). Subir tras HABER subido (encontrar
+        # hermanos/primos por un antepasado común) sigue estando permitido.
+        no_subir = {}
         queue = [from]
 
         until queue.empty?
             current = queue.shift
             vecinos = []
-            (current.childrenof&.consorts.to_a || []).each { |p| vecinos << [p, :sanguinea, -1] }
+            unless no_subir[current.id]
+                (current.childrenof&.consorts.to_a || []).each { |p| vecinos << [p, :sanguinea, -1] }
+            end
             current.consortof.flat_map(&:children).each { |c| vecinos << [c, :sanguinea, 1] }
-            current.consortof.flat_map(&:consorts).each { |s| vecinos << [s, :politica, 0] unless s == current }
+            unless solo_sangre
+                current.consortof.flat_map(&:consorts).each { |s| vecinos << [s, :politica, 0] unless s == current }
+            end
 
             vecinos.each do |(vecino, tipo, delta)|
                 next unless allowed.include?(vecino.id)
                 next if visited[vecino.id]
                 visited[vecino.id] = true
                 predecessor[vecino.id] = [current, tipo, delta]
+                no_subir[vecino.id] = true if tipo == :sanguinea && delta == 1
 
                 if vecino == to
                     path = []
@@ -470,6 +519,8 @@ class Person < ApplicationRecord
                 :primo
             elsif otro.primo2de(self)
                 :primo2
+            elsif otro.primo3de(self)
+                :primo3
             elsif otro.yernoDe(self)
                 :yerno
             elsif otro.suegroDe(self)
@@ -634,6 +685,19 @@ class Person < ApplicationRecord
         childrenof.consorts.each do |p_self|
             otro.childrenof.consorts.each do |p_otro|
                 return true if p_self.primoDe(p_otro) || p_otro.primoDe(p_self)
+            end
+        end
+        false
+    end
+
+    # Primos terceros: algún padre/madre de uno es primo segundo de un padre/madre del otro.
+    def primo3de(otro)
+        return false if otro.nil? || otro == self
+        return false if childrenof.nil? || otro.childrenof.nil?
+
+        childrenof.consorts.each do |p_self|
+            otro.childrenof.consorts.each do |p_otro|
+                return true if p_self.primo2de(p_otro) || p_otro.primo2de(p_self)
             end
         end
         false

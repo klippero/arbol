@@ -455,7 +455,7 @@ img
 }
 
 .persona-busqueda {
-    padding: 0 20px 10px;
+    padding: 12px 20px 10px;
     max-width: 48rem;
     margin: 0 auto;
 }
@@ -606,6 +606,7 @@ img
     flex-direction: column;
     align-items: center;
     gap: 30px;
+    margin-bottom: 24px;
 }
 
 .parentesco-svg {
@@ -886,6 +887,34 @@ img
     font-size: 13px;
     color: #555;
     margin-bottom: 5px;
+}
+
+.card .label-hint {
+    font-size: 12px;
+    color: #999;
+    font-style: italic;
+    margin-left: 4px;
+}
+
+.card #error_explanation {
+    background: #fdecea;
+    border: 1px solid #f5c2c0;
+    border-radius: 3px;
+    padding: 10px 12px;
+    margin-bottom: 16px;
+    color: #900;
+    font-size: 13px;
+}
+
+.card #error_explanation h2 {
+    margin: 0 0 4px;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.card #error_explanation ul {
+    margin: 0;
+    padding-left: 18px;
 }
 
 .card input[type="email"],

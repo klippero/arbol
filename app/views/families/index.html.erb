@@ -22,7 +22,9 @@
         <td><%= family.marriagedateAcc %></td>
         <td><%= link_to 'Show', family %></td>
         <td><%= link_to 'Edit', edit_family_path(family) %></td>
-        <td><%= link_to 'Destroy', family, method: :delete, data: { confirm: 'Are you sure?' } %></td>
+        <td><%= button_to 'Destroy', family, method: :delete,
+              form: { style: 'display:inline;', onsubmit: "return confirm('Are you sure?');" },
+              style: 'background:none;border:none;color:#900;cursor:pointer;text-decoration:underline;font:inherit;padding:0;' %></td>
       </tr>
     <% end %>
   </tbody>

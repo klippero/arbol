@@ -11,6 +11,7 @@ Rails.application.routes.draw do
   get 'tree/parentesco', to: 'tree#parentesco', as: :tree_parentesco
   get 'tree/arbol', to: 'tree#arbol', as: :tree_arbol
   get 'tree/mis_fotos', to: 'tree#mis_fotos', as: :tree_mis_fotos
+  resources :users, only: [:index, :edit, :update, :destroy]
   get 'tree/versiones', to: 'tree#versiones', as: :tree_versiones
   get 'tree/cumples'
   get 'tree/new'
@@ -21,6 +22,14 @@ Rails.application.routes.draw do
   resources :families
   resources :people
   root to: redirect('/tree/fechas')
+
+  # cualquier ruta no reconocida (enlaces viejos, URLs escritas a mano...) lleva a la home en vez
+  # de dar un 404; tiene que ir la última para no taparle el sitio a las rutas de verdad.
+  # Se excluye "/rails/..." porque ahí es donde Active Storage (y cualquier otro engine interno de
+  # Rails) monta sus propias rutas DESPUÉS de este fichero: sin la exclusión, este comodín se las
+  # comía antes de que llegaran a su sitio y las fotos dejaban de verse.
+  match "*unmatched", to: "application#route_not_found", via: :all,
+        constraints: ->(req) { !req.path.start_with?("/rails/") }
 
   # For details on the DSL available within this file, see https://guides.rubyonrails.org/routing.html
 end

@@ -18,7 +18,9 @@
         <td><%= families_person.family_id %></td>
         <td><%= link_to 'Show', families_person %></td>
         <td><%= link_to 'Edit', edit_families_person_path(families_person) %></td>
-        <td><%= link_to 'Destroy', families_person, method: :delete, data: { confirm: 'Are you sure?' } %></td>
+        <td><%= button_to 'Destroy', families_person, method: :delete,
+              form: { style: 'display:inline;', onsubmit: "return confirm('Are you sure?');" },
+              style: 'background:none;border:none;color:#900;cursor:pointer;text-decoration:underline;font:inherit;padding:0;' %></td>
       </tr>
     <% end %>
   </tbody>

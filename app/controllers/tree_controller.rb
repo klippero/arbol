@@ -11,14 +11,8 @@ class TreeController < ApplicationController
     render json: {
       id:       f.id,
       marriage_date: f.marriagedate ? IncompleteDate.new(date: f.marriagedate, accurate: f.marriagedateAcc).to_s : nil,
-      consorts: f.consorts.map { |p|
-        { id: p.id, name: p.name, fullname: p.fullname, dates: p.dates,
-          childrenof_id: p.childrenof_id }
-      },
-      children: f.children.sort_by { |c| c.birthorder || 99 }.map { |p|
-        { id: p.id, name: p.name, fullname: p.fullname, dates: p.dates,
-          consortof: p.consortof.map(&:id) }
-      }
+      consorts: f.consorts.map { |p| persona_json_arbol(p) },
+      children: f.children.sort_by { |c| c.birthorder || 99 }.map { |p| persona_json_arbol(p) }
     }
   end
 
@@ -54,8 +48,8 @@ class TreeController < ApplicationController
 
   def parentesco
     @p = Person.find(params[:p].to_i)
-    @camino = effective_person ? Person.path_between(effective_person, @p) : nil
-    @filas = Person.parentesco_filas(@camino)
+    @caminos = effective_person ? Person.paths_between(effective_person, @p) : []
+    @filas_por_camino = @caminos.map { |camino| Person.parentesco_filas(camino) }
   end
 
   def arbol
@@ -122,32 +116,27 @@ class TreeController < ApplicationController
   end
 
   def personas_buscar
-    q = params[:q].to_s.strip.downcase
+    q = params[:q].to_s.strip
     if q.length < 2
       render json: []
       return
     end
 
-    tokens = q.split(/\s+/).reject(&:blank?)
-    scope = Person.all
-    haystack = "LOWER(TRIM(IFNULL(people.name,'') || ' ' || IFNULL(people.surname,'') || ' ' || IFNULL(people.surname2,'')))"
-
-    tokens.each do |raw|
-      token = "%#{ActiveRecord::Base.sanitize_sql_like(raw)}%"
-      date_match = <<~SQL.squish
-        LOWER(IFNULL(people.birthplace, '')) LIKE :t
-        OR LOWER(IFNULL(people.deathplace, '')) LIKE :t
-        OR IFNULL(CAST(strftime('%Y', people.birthdate) AS TEXT), '') LIKE :t
-        OR IFNULL(CAST(strftime('%Y', people.death) AS TEXT), '') LIKE :t
-      SQL
-      scope = scope.where("(#{haystack} LIKE :t OR #{date_match})", t: token)
-    end
+    tokens = normalize_busqueda(q).split(/\s+/).reject(&:blank?)
 
     related_ids = effective_person ? Person.related_to_ids(effective_person) : nil
-    people = scope
-    people = people.where(id: related_ids) if related_ids
-    people = people.order(Arel.sql("COALESCE(people.surname,''), COALESCE(people.name,'')"))
-                    .limit(25)
+    scope = Person.all
+    scope = scope.where(id: related_ids) if related_ids
+
+    people = scope.select do |p|
+      haystack = normalize_busqueda(
+        [p.name, p.surname, p.surname2, p.birthplace, p.deathplace,
+         p.birthdate&.year, p.death&.year].join(" ")
+      )
+      tokens.all? { |t| haystack.include?(t) }
+    end
+
+    people = people.sort_by { |p| [p.surname.to_s, p.name.to_s] }.first(25)
     render json: people.map { |p|
       {
         id: p.id,
@@ -165,9 +154,23 @@ class TreeController < ApplicationController
   def versiones
     @versiones = [
       {
+        version: "v4.1",
+        fecha: "29/11/2026",
+        actual: true,
+        cambios: [
+          "Página \"Mis fotos\" con las fotos de las que eres propietario, ordenadas cronológicamente",
+          "Diagrama de parentesco: se prioriza el parentesco de sangre sobre el político cuando hay varios caminos posibles, y se muestran TODAS las relaciones cuando hay más de una (sangre y política a la vez, o varias de sangre)",
+          "Gestión de usuarios: listado, edición y borrado (solo administrador), con fecha del último acceso",
+          "Corrección: los botones de borrar en todas las páginas de gestión ahora piden confirmación de verdad",
+          "Fix: se puede alejar el zoom por debajo del 100% al recortar personas en una foto",
+          "Fix: buscador de personas (home, menú y selectores) ya no distingue tildes",
+          "Fix: en fotos con varias personas, las etiquetas con el nombre ya no se solapan entre sí"
+        ]
+      },
+      {
         version: "v4.0",
         fecha: "1/11/2026",
-        actual: true,
+        actual: false,
         cambios: [
           "Identificación de usuarios con personas",
           "Navegar la aplicación como si fuese otro usuario (solo para el administrador)",
@@ -210,5 +213,20 @@ class TreeController < ApplicationController
         ]
       }
     ]
+  end
+
+  private
+
+  def persona_json_arbol(p)
+    {
+      id: p.id, name: p.name, fullname: p.fullname, dates: p.dates,
+      childrenof_id: p.childrenof_id,
+      consortof: p.consortof.map(&:id),
+      marriages: p.consortof.map { |f| { family_id: f.id, spouse: f.otherconsort(p) } }
+    }
+  end
+
+  def normalize_busqueda(s)
+    I18n.transliterate(s.to_s).downcase
   end
 end

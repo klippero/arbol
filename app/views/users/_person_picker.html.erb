@@ -19,11 +19,16 @@
 
 <script>
 (function () {
+  function normalize(s) {
+    return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  }
+
   var allPeople = [
     <% people_scope.sort_by { |p| [p.surname.to_s, p.surname2.to_s, p.name.to_s] }.each do |person| %>
       { id: <%= person.id %>, name: "<%= j person.fullname %>" },
     <% end %>
   ];
+  allPeople.forEach(function (p) { p.norm = normalize(p.name); });
 
   var hiddenField = document.getElementById('<%= dom_id %>-id');
   var searchInput = document.getElementById('<%= dom_id %>-search');
@@ -32,10 +37,10 @@
   var clearLink    = document.getElementById('<%= dom_id %>-clear');
 
   searchInput.addEventListener('input', function () {
-    var q = this.value.toLowerCase().trim();
+    var q = normalize(this.value.trim());
     if (!q) { dropdown.style.display = 'none'; return; }
     var matches = allPeople.filter(function (p) {
-      return p.name.toLowerCase().includes(q);
+      return p.norm.includes(q);
     }).slice(0, 15);
     if (!matches.length) { dropdown.style.display = 'none'; return; }
     dropdown.innerHTML = matches.map(function (p) {

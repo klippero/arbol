@@ -29,6 +29,12 @@ class ApplicationController < ActionController::Base
     effective_person && current_user.person_id != effective_person.id
   end
 
+  # cualquier ruta que no exista (p.ej. un enlace viejo o escrito a mano) lleva a la home en vez
+  # de dar un error
+  def route_not_found
+    redirect_to tree_fechas_path
+  end
+
   protected
 
   def configure_permitted_parameters

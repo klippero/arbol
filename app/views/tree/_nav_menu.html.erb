@@ -10,10 +10,15 @@
         <%= link_to "Mis fotos", tree_mis_fotos_path, class: "nav-menu-mis-fotos-link" %>
       </div>
     <% end %>
+    <% if puede_suplantar? && !impersonando? %>
+      <div class="nav-menu-mis-fotos">
+        <%= link_to "Usuarios", users_path, class: "nav-menu-mis-fotos-link" %>
+      </div>
+    <% end %>
     <div class="nav-menu-logout">
       <%= button_to "Salir", destroy_user_session_path, method: :delete,
             class: "nav-menu-logout-btn", form: { class: "nav-menu-logout-form" } %>
-      <%= link_to "v4.0", tree_versiones_path, class: "nav-menu-version" %>
+      <%= link_to "v4.1", tree_versiones_path, class: "nav-menu-version" %>
     </div>
   </div>
 </div>

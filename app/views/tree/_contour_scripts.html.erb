@@ -12,6 +12,10 @@ function setContourMode(mode) {
   try { localStorage.setItem(CONTOUR_MODE_KEY, mode); } catch (e) {}
 }
 
+/* etiquetas ya colocadas en esta pasada, por foto: para que la siguiente etiqueta
+   evite solaparse con ellas además de con los contornos (ver positionLabel) */
+var placedLabelBoxes = {};
+
 function applyContourMode(mode) {
   document.querySelectorAll('[data-photo-wrap]').forEach(function(wrap) {
     var photoId = wrap.dataset.photoWrap;
@@ -30,6 +34,7 @@ function applyContourMode(mode) {
       hole.style.display = show ? 'block' : 'none';
     });
 
+    placedLabelBoxes[photoId] = [];
     document.querySelectorAll('.contour-label[data-photo-id="' + photoId + '"]').forEach(function(lbl) {
       var isProta = lbl.dataset.personId === String(PROTA_ID);
       var show = mode === 'all' || (mode === 'prota' && isProta);
@@ -131,17 +136,38 @@ function positionLabel(photoId, personId) {
     if (side !== 'top') lbl.classList.add(side === 'bottom' ? 'pos-below' : 'pos-' + side);
   }
 
-  function pisaOtroContorno() {
+  function labelBoxPercent() {
     var lr = lbl.getBoundingClientRect();
-    if (lr.width < 1) return false;
-    var lT = (lr.top    - wR.top)  / wR.height * 100;
-    var lB = (lr.bottom - wR.top)  / wR.height * 100;
-    var lL = (lr.left   - wR.left) / wR.width  * 100;
-    var lR = (lr.right  - wR.left) / wR.width  * 100;
-    return otherIds.some(function(pid) {
+    if (lr.width < 1) return null;
+    return {
+      minX: (lr.left   - wR.left) / wR.width  * 100,
+      maxX: (lr.right  - wR.left) / wR.width  * 100,
+      minY: (lr.top    - wR.top)  / wR.height * 100,
+      maxY: (lr.bottom - wR.top)  / wR.height * 100
+    };
+  }
+
+  function seSolapan(a, b) {
+    return a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY;
+  }
+
+  /* la etiqueta no debe tapar ni el contorno de otra persona ni la etiqueta de
+     otra persona ya colocada en esta misma pasada */
+  function pisaOtroContorno() {
+    var lb = labelBoxPercent();
+    if (!lb) return false;
+    var pisaContorno = otherIds.some(function(pid) {
       var b = polyBoxes[pid];
-      return b && lL < b.maxX && lR > b.minX && lT < b.maxY && lB > b.minY;
+      return b && seSolapan(lb, b);
     });
+    if (pisaContorno) return true;
+    return (placedLabelBoxes[photoId] || []).some(function(b) { return seSolapan(lb, b); });
+  }
+
+  function registrarLabelColocada() {
+    var lb = labelBoxPercent();
+    if (!lb) return;
+    (placedLabelBoxes[photoId] = placedLabelBoxes[photoId] || []).push(lb);
   }
 
   /* la etiqueta nunca debe quedar fuera de los límites de la foto */
@@ -190,7 +216,7 @@ function positionLabel(photoId, personId) {
     setPosAt(candidates[i][0], candidates[i][1], candidates[i][2]);
     if (!pisaOtroContorno()) {
       if (firstFree === null) firstFree = i;
-      if (!fueraDeLaFoto()) return;
+      if (!fueraDeLaFoto()) { registrarLabelColocada(); return; }
     }
   }
   /* ningún candidato quedó libre de colisión Y dentro de la foto a la vez:
@@ -202,6 +228,7 @@ function positionLabel(photoId, personId) {
     setPosAt(topV[0], topV[1], 'top');
   }
   clampDentroDeLaFoto();
+  registrarLabelColocada();
 }
 
 window.addEventListener('load', function() {

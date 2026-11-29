@@ -45,6 +45,8 @@ RelacionFamiliar = Data.define(:kind, :genero) do
       por_genero("primo", "prima", "prim@")
     when :primo2
       por_genero("primo segundo", "prima segunda", "prim@ segundo")
+    when :primo3
+      por_genero("primo tercero", "prima tercera", "prim@ tercero")
     when :yerno
       por_genero("yerno", "nuera", "nuer@")
     when :suegro

@@ -6,6 +6,6 @@
     <% else %>
       <%= current_user.person ? link_to(current_user.display_name, tree_persona_path(p: current_user.person_id)) : current_user.display_name %>
     <% end %>
-    <%= render 'nav_menu' %>
+    <%= render 'tree/nav_menu' %>
   </div>
 </header>

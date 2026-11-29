@@ -1,0 +1,49 @@
+<% content_for :title, "Usuarios" %>
+<%= render 'tree/header' %>
+<h1 class="page-title">Usuarios</h1>
+
+<div style="padding:0 20px;">
+  <table>
+    <thead>
+      <tr>
+        <th style="text-align:left;padding:6px 10px;">Email</th>
+        <th style="text-align:left;padding:6px 10px;">Persona</th>
+        <th style="text-align:left;padding:6px 10px;">Creado</th>
+        <th style="text-align:left;padding:6px 10px;">Último acceso</th>
+        <th style="padding:6px 10px;"></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @users.each do |user| %>
+        <tr>
+          <td style="padding:6px 10px;"><%= user.email %></td>
+          <td style="padding:6px 10px;">
+            <% if user.person %>
+              <%= link_to user.person.fullname, tree_persona_path(p: user.person.id) %>
+            <% else %>
+              <span style="color:#999;font-style:italic;">sin asignar</span>
+            <% end %>
+          </td>
+          <td style="padding:6px 10px;"><%= user.created_at.strftime("%d/%m/%Y") %></td>
+          <td style="padding:6px 10px;">
+            <% if user.last_sign_in_at %>
+              <%= user.last_sign_in_at.strftime("%d/%m/%Y %H:%M") %>
+            <% else %>
+              <span style="color:#999;font-style:italic;">nunca</span>
+            <% end %>
+          </td>
+          <td style="padding:6px 10px;white-space:nowrap;">
+            <%= link_to "Editar", edit_user_path(user), style: "margin-right:10px;" %>
+            <% if user == current_user %>
+              <span style="color:#999;font-size:12px;">(tu cuenta)</span>
+            <% else %>
+              <%= button_to "Eliminar", user_path(user), method: :delete,
+                    form: { style: "display:inline;", onsubmit: "return confirm('#{j "¿Seguro que quieres eliminar #{user.email}?"}');" },
+                    style: "background:none;border:none;color:#900;cursor:pointer;text-decoration:underline;font:inherit;padding:0;" %>
+            <% end %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</div>
