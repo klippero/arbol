@@ -11,6 +11,7 @@ Rails.application.routes.draw do
   get 'tree/parentesco', to: 'tree#parentesco', as: :tree_parentesco
   get 'tree/arbol', to: 'tree#arbol', as: :tree_arbol
   get 'tree/mis_fotos', to: 'tree#mis_fotos', as: :tree_mis_fotos
+  get 'tree/print', to: 'tree#print', as: :tree_print
   resources :users, only: [:index, :edit, :update, :destroy]
   get 'tree/versiones', to: 'tree#versiones', as: :tree_versiones
   get 'tree/cumples'

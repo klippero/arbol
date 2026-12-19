@@ -161,9 +161,11 @@ class IncompleteDate
         if month? and day? and otra.month? and otra.day?
             result[:sameDay] = ( result[:months] == 0 and result[:days] == 0 )
 
-            result[:nextSameDay] = Date.new(otra.year,@date.month,@date.day)
+            # el 29 de febrero no existe en años no bisiestos: si el año de destino no lo
+            # tiene, se usa el último día del mes (28 de febrero) en su lugar
+            result[:nextSameDay] = safe_date(otra.year,@date.month,@date.day)
             if result[:nextSameDay] - DateTime.now.to_date < 0
-                result[:nextSameDay] = Date.new(otra.year+1,@date.month,@date.day)
+                result[:nextSameDay] = safe_date(otra.year+1,@date.month,@date.day)
             end
 
             result[:days2sameDay] = (result[:nextSameDay] - DateTime.now.to_date).to_i
@@ -201,6 +203,15 @@ class IncompleteDate
             result = ''
         end
         return result
+    end
+
+    private
+
+    # como Date.new(year,month,day), pero si ese día no existe en ese mes/año (29 de febrero
+    # en un año no bisiesto) usa el último día válido de ese mes en su lugar
+    def safe_date(year,month,day)
+        ultimo_dia = Date.new(year,month,-1).day
+        Date.new(year,month,[day,ultimo_dia].min)
     end
 
 end

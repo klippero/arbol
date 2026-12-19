@@ -14,9 +14,9 @@
   <% if familia.consorts.length > 1 %>
   (
   <%= link_to tree_familia_path(f: familia.id) do %>
-  <%= @p.name %>
+  <%= @p.name_o_sin_identificar %>
   <%= image_tag('anillos.gif', :width => '18') %>
-  <%= ( familia.firstOtherconsort( @p ).nil? ? '' : familia.firstOtherconsort( @p ).name ) %>
+  <%= ( familia.firstOtherconsort( @p ).nil? ? '' : familia.firstOtherconsort( @p ).name_o_sin_identificar ) %>
   <% end %>)
   <% end %>
   </div>
@@ -27,13 +27,18 @@
 
   <div class="hijo">
     <div class="orden"><%= son.birthorder %></div>
-    <%= link_to tree_persona_path(p: son.id) do %><div class="hijoNombre"><%= son.name %></div><% end %>
+    <%= link_to tree_persona_path(p: son.id) do %><div class="hijoNombre"><%= son.name_o_sin_identificar %></div><% end %>
     <div class="hijoFecha"><%= son.dates %></div>
     <% son.consortof.each do |family| %>
       <%= link_to tree_familia_path(f: family.id) do %>
       <div class="conyuge">
-        <%= image_tag('anillos.gif', :width => '18') %>
-        <%= family.otherconsort( son ) %>
+        <% if family.consorts.length > 1 %>
+          <%= image_tag('anillos.gif', :width => '18') %>
+          <%= family.otherconsort( son ) %>
+        <% else %>
+          <%= image_tag('anillo.gif', :width => '13') %>
+          uniparental
+        <% end %>
       </div>
       <% end %>
     <% end %>

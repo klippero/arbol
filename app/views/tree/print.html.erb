@@ -1,0 +1,85 @@
+<% content_for :title, "Listado completo" %>
+
+<div class="print-toolbar no-print">
+  <button onclick="window.print()">Imprimir</button>
+  <span class="print-toolbar-info"><%= @people.size %> personas</span>
+</div>
+
+<div class="print-listado">
+<pre class="print-entry print-titulo">ÁRBOL GENEALÓGICO — LISTADO COMPLETO DE PERSONAS
+Generado el <%= Date.current.strftime('%d/%m/%Y') %> — <%= @people.size %> personas</pre>
+<% @people.each do |person| %>
+  <% linea = lambda { |etiqueta, valor|
+       valor.presence ? "  #{etiqueta}: #{valor}\n" : ""
+     } %>
+
+  <% con_id = lambda { |p| "#{p.name} (#{p.id})" } %>
+
+  <% padres = nil %>
+  <% if person.childrenof %>
+    <% padres_str   = person.childrenof.consorts.map(&con_id).join(', ') %>
+    <% hermanos_str = person.childrenof.children.sort_by { |h| h.birthorder || 99 }.map(&con_id).join(', ') %>
+    <% padres = [padres_str, hermanos_str.presence].compact.join(' > ') %>
+  <% end %>
+
+  <% matrimonios = person.consortof.map { |f|
+       otro = f.firstOtherconsort(person)
+       conyuge = otro ? "#{otro.fullname} (#{otro.id})" : '(sin cónyuge registrado)'
+       hijos = f.children.sort_by { |h| h.birthorder || 99 }.map(&con_id).join(', ')
+       [conyuge, hijos.presence].compact.join(' > ')
+     } %>
+
+  <% nombre_mostrado = person.fullname_o_sin_identificar %>
+  <% cabecera = [nombre_mostrado, person.dates.presence].compact.join(' ') %>
+  <pre class="print-entry"><%= "=" * 80 %>
+  <%= person.id %>. <%= cabecera %>
+<%= linea.call("Padres", padres) %><%= linea.call("Nota", person.comment) %><% matrimonios.each do |m| %>  Conyuge: <%= m %>
+<% end %></pre>
+<% end %>
+</div>
+
+<style>
+.print-toolbar {
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.print-toolbar button {
+  font: inherit;
+  padding: 6px 16px;
+  cursor: pointer;
+}
+.print-toolbar-info {
+  color: #777;
+  font-size: 13px;
+}
+
+.print-listado {
+  padding: 0 20px 40px;
+  max-width: 850px;
+  margin: 0 auto;
+}
+
+.print-entry {
+  font-family: "Courier New", Courier, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0 0 20px;
+}
+
+.print-titulo {
+  font-weight: bold;
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+@media print {
+  .no-print { display: none !important; }
+  header, .nav-menu, .debug-footer { display: none !important; }
+  .print-listado { padding: 0; max-width: none; }
+  .print-entry { font-size: 10px; break-inside: avoid; margin-bottom: 10px; }
+}
+</style>

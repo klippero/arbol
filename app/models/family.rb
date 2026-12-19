@@ -5,7 +5,7 @@ class Family < ApplicationRecord
     def otherconsort( a )
         resp = ""
         self.consorts.each { |consort|
-            resp += consort.name unless consort == a
+            resp += consort.name_o_sin_identificar unless consort == a
         }
         return resp
     end
@@ -17,6 +17,17 @@ class Family < ApplicationRecord
             i = i+1
         end
         return ( a!=consorts[i] ? consorts[i] : nil )
+    end
+
+    # cuando la familia es uniparental (un solo progenitor identificado), se indica
+    # si es el padre o la madre delante del nombre
+    def etiqueta_progenitor_unico
+        return "" unless consorts.length == 1
+        case consorts.first.genero
+        when :femenino then "Madre: "
+        when :masculino then "Padre: "
+        else ""
+        end
     end
 
     def name

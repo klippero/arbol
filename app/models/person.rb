@@ -363,6 +363,16 @@ class Person < ApplicationRecord
         ( self.name ? self.name : "" ) + ( self.surname ? " " + self.surname : "" ) + ( self.surname2 ?  " " + self.surname2 : "" )
     end
 
+    # para mostrar en pantalla: si la persona está registrada pero no tiene ningún
+    # dato (nombre ni apellidos), se indica explícitamente en vez de dejar un hueco en blanco
+    def fullname_o_sin_identificar
+        fullname.presence || "(sin identificar)"
+    end
+
+    def name_o_sin_identificar
+        name.presence || "(sin identificar)"
+    end
+
     def addDates
         @birthdateIncomplete = IncompleteDate.new(date:birthdate,accurate:birthdateAcc)
         @deathIncomplete = IncompleteDate.new(date:death,accurate:deathAcc)

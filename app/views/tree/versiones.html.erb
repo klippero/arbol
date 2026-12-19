@@ -16,6 +16,14 @@
           <li><%= cambio %></li>
         <% end %>
       </ul>
+      <% if v[:fixes].present? %>
+        <p class="version-fixes-titulo">Fixes:</p>
+        <ul class="version-cambios version-fixes">
+          <% v[:fixes].each do |fix| %>
+            <li><%= fix %></li>
+          <% end %>
+        </ul>
+      <% end %>
     </div>
   <% end %>
 </div>
