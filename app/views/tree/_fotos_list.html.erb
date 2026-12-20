@@ -6,21 +6,23 @@
   Fotos
   <%= render 'contour_mode_select', has_prota_contour: has_prota_contour, has_other_contour: has_other_contour, highlight_name: person.name %>
   </div>
-  <div class="hijos">
+  <div class="hijos hijos-fotos">
   <% photos.each do |photo| %>
-    <div class="foto">
-      <div class="tituloFoto">
-        <%= link_to photo.title, tree_foto_path(id: photo.id, p: person.id) %>
-      </div>
-      <% if !photo.date.blank? || !photo.place.blank? %>
-        <div class="fechaFoto">
-          <%= IncompleteDate.new(date:photo.date,accurate:photo.dateAcc).to_s %>
-          <%= photo.place %>
-          <% unless person.birthdate.nil? %>
-            (<%= IncompleteDate.new(date:person.birthdate,accurate:person.birthdateAcc).toStr(IncompleteDate.new(date:photo.date,accurate:photo.dateAcc)) %>)
-          <% end %>
+    <div class="foto foto-lista">
+      <div class="fotoCabecera">
+        <div class="tituloFoto">
+          <%= link_to photo.title, tree_foto_path(id: photo.id, p: person.id) %>
         </div>
-      <% end %>
+        <% if !photo.date.blank? || !photo.place.blank? %>
+          <div class="fechaFoto">
+            <%= IncompleteDate.new(date:photo.date,accurate:photo.dateAcc).to_s %>
+            <%= photo.place %>
+            <% unless person.birthdate.nil? %>
+              (<%= IncompleteDate.new(date:person.birthdate,accurate:person.birthdateAcc).toStr(IncompleteDate.new(date:photo.date,accurate:photo.dateAcc)) %>)
+            <% end %>
+          </div>
+        <% end %>
+      </div>
       <%= render 'photo_contours', photo: photo, highlight_person: person, image_link_path: tree_foto_path(id: photo.id, p: person.id) %>
       <% if photo.owner_person || !photo.owner.blank? %>
         <div class="divOwner">

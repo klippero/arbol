@@ -410,6 +410,12 @@ class Person < ApplicationRecord
         return res
     end
 
+    # como dates, pero sin la edad final entre paréntesis (para no duplicar
+    # paréntesis cuando ya se muestra dentro de otro paréntesis, como en /tree/apellidos)
+    def dates_sin_edad
+        dates.sub(/\s*\([^)]*\)\z/, '')
+    end
+
     def info_to_dropdown
         "#{fullname} #{dates}"
     end
@@ -540,6 +546,22 @@ class Person < ApplicationRecord
             end
 
         kind ? RelacionFamiliar.new(kind, otro.genero) : RelacionFamiliar.new(:ninguna, nil)
+    end
+
+    # etiqueta del parentesco de "otro" respecto a self ("Primo segundo", "Pariente
+    # político"...), o nil si no hay ninguna relación. Usada tanto en la ficha de
+    # persona como en el título de /tree/parentesco
+    def parentesco_con(otro)
+        return nil if otro == self
+
+        rel = relacionCon(otro)
+        if rel.kind != :ninguna
+            rel.to_s.capitalize
+        elsif Person.blood_related_to_ids(self).include?(otro.id)
+            "Pariente"
+        elsif Person.related_to_ids(self).include?(otro.id)
+            "Pariente político"
+        end
     end
 
     def hermanoDe(otro)

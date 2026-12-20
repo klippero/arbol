@@ -63,6 +63,129 @@ header h1 {
     font-size: 24px;
 }
 
+.persona-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 24px;
+}
+
+.persona-cabecera-foto {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 500px;
+}
+
+.persona-cabecera-datos {
+    flex: 1 1 280px;
+    min-width: 280px;
+    padding: 16px 20px 0 0;
+}
+
+.persona-cabecera-apilada .persona-cabecera-datos {
+    flex-basis: 100%;
+}
+
+@media screen and (max-width: 600px) {
+    .persona-cabecera-datos {
+        padding: 0;
+    }
+}
+
+.pagina-volver {
+    display: inline-block;
+    margin: 16px 20px 0;
+    color: rgb(7, 7, 134);
+    font-size: 14px;
+}
+
+.pagina-volver:hover {
+    text-decoration: underline;
+}
+
+.persona-foto-destacada {
+    position: relative;
+    width: 100%;
+    max-width: 500px;
+    height: 260px;
+    margin: 8px 0 16px;
+    overflow: hidden;
+    background: #eee;
+}
+
+@media screen and (max-width: 600px) {
+    .persona-foto-destacada {
+        max-width: none;
+    }
+}
+
+.persona-foto-destacada-img {
+    display: none;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.persona-foto-destacada-img.activa {
+    display: block;
+}
+
+.persona-foto-destacada-img img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: none;
+    display: block;
+}
+
+.persona-foto-destacada-edad {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.persona-foto-destacada-prev,
+.persona-foto-destacada-next {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(0,0,0,0.4);
+    color: #fff;
+    border: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.persona-foto-destacada-prev { left: 6px; }
+.persona-foto-destacada-next { right: 6px; }
+
+.persona-foto-destacada-prev:hover,
+.persona-foto-destacada-next:hover {
+    background: rgba(0,0,0,0.65);
+}
+
+@media screen and (max-width: 600px) {
+    .persona-foto-destacada-prev,
+    .persona-foto-destacada-next {
+        display: none;
+    }
+}
+
 .persona-info {
     padding: 12px 20px;
     display: flex;
@@ -298,6 +421,11 @@ a:visited {  color: #000000}
     font-size: 13px;
     white-space: nowrap;
 }
+.icono-anillos
+{
+    margin: 0 4px;
+    vertical-align: middle;
+}
 .nombreApellidos
 {
     font-size: 16px; font-weight: bold
@@ -365,6 +493,23 @@ img
         margin:0 0 10px;
         width: auto
     }
+
+    .hijos.hijos-fotos {
+        padding: 20px 0 !important;
+    }
+
+    .foto-lista {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+
+    .foto-lista .tituloFoto {
+        padding-left: 10px;
+    }
+
+    .foto-lista .fechaFoto {
+        padding-right: 10px;
+    }
 }
 
 .pConyuge
@@ -409,6 +554,7 @@ img
     margin: 0 0 20px;
     background:white;
 }
+
 .enLaFoto {
     column-width: 170px;
     width: 100%;
@@ -436,6 +582,13 @@ img
 .prota {
     color: #660033;
     font-weight: bold;
+}
+.fotoCabecera {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px 12px;
 }
 .fechaFoto
 {

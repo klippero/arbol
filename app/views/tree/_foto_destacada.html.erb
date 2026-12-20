@@ -1,0 +1,132 @@
+<%# locals: photos: (Array<Photo>), person: (Person) %>
+<% fotos_con_contorno = photos.filter_map { |photo|
+     next unless photo.image.attached?
+     pp = photo.people_photos.find { |p| p.person_id == person.id }
+     [photo, pp.zoom_focus] if pp&.display_points&.any?
+   } %>
+<% if fotos_con_contorno.any? %>
+  <div class="persona-foto-destacada" data-foto-destacada>
+    <% fotos_con_contorno.each_with_index do |(photo, focus), i| %>
+      <% edad = person.birthdate.present? && photo.date.present? ?
+           IncompleteDate.new(date: person.birthdate, accurate: person.birthdateAcc)
+             .toStr(IncompleteDate.new(date: photo.date, accurate: photo.dateAcc)) : nil %>
+      <%= link_to tree_foto_path(id: photo.id, p: person.id),
+            class: "persona-foto-destacada-img#{i == 0 ? ' activa' : ''}",
+            data: { index: i, cx: focus[:cx], top: focus[:top], head_h: focus[:head_h], head_w: focus[:head_w] } do %>
+        <%= image_tag photo.image %>
+        <% if edad.present? %>
+          <span class="persona-foto-destacada-edad"><%= edad %></span>
+        <% end %>
+      <% end %>
+    <% end %>
+    <% if fotos_con_contorno.size > 1 %>
+      <button type="button" class="persona-foto-destacada-prev" aria-label="Foto anterior">‹</button>
+      <button type="button" class="persona-foto-destacada-next" aria-label="Foto siguiente">›</button>
+    <% end %>
+  </div>
+
+  <script>
+  document.querySelectorAll('[data-foto-destacada]').forEach(function (wrap) {
+    var slides = wrap.querySelectorAll('.persona-foto-destacada-img');
+
+    function layout(slide) {
+      var img = slide.querySelector('img');
+      if (!img) return;
+      var cx = parseFloat(slide.dataset.cx);
+      var top = parseFloat(slide.dataset.top);
+      var headHByHeight = parseFloat(slide.dataset.headH);
+      var headWByWidth = parseFloat(slide.dataset.headW);
+
+      function apply() {
+        var cw = wrap.clientWidth, ch = wrap.clientHeight;
+        var iw = img.naturalWidth, ih = img.naturalHeight;
+        if (!cw || !ch || !iw || !ih) return;
+
+        // head_w viene en % del ancho de la foto; para compararlo con
+        // head_h (% del alto) hay que pasarlo a las mismas unidades usando
+        // la proporción real de la imagen
+        var headHByWidth = headWByWidth * (iw / ih);
+        var headH = Math.max(Math.min(headHByHeight, headHByWidth), 8.0);
+        var cy = Math.min(top + headH * 0.5, 100.0);
+
+        // el zoom se calcula para que la cabeza ocupe siempre una fracción
+        // fija de la altura del contenedor, independientemente de la
+        // resolución/proporciones de la foto original
+        var coverScale = Math.max(cw / iw, ch / ih);
+        var headPxNatural = (headH / 100) * ih;
+        var targetHeadPx = 0.55 * ch;
+        var neededScale = targetHeadPx / headPxNatural;
+        var zoom = Math.min(Math.max(neededScale / coverScale, 1), 2.2);
+        var scale = coverScale * zoom;
+
+        var focusX = (cx / 100) * iw;
+        var focusY = (cy / 100) * ih;
+
+        // si el punto de enfoque está cerca del borde de la foto, centrarlo
+        // sin dejar hueco vacío exige más zoom del que da el cálculo de
+        // arriba; en ese caso forzamos el mínimo necesario para que quede
+        // centrado (si no, se ve descentrado hacia el borde contrario),
+        // pero sin pasar del zoom que dejaría la cabeza cortada
+        var margenX = Math.min(focusX, iw - focusX);
+        var margenY = Math.min(focusY, ih - focusY);
+        var escalaMinCentrado = Math.max(
+          margenX > 0 ? (cw / 2) / margenX : 0,
+          margenY > 0 ? (ch / 2) / margenY : 0
+        );
+        var escalaMaxCabezaVisible = (ch * 0.9) / headPxNatural;
+        scale = Math.min(Math.max(scale, Math.min(escalaMinCentrado, escalaMaxCabezaVisible)), 3.0);
+
+        var tx = Math.min(0, Math.max(cw - iw * scale, cw / 2 - focusX * scale));
+        var ty = Math.min(0, Math.max(ch - ih * scale, ch / 2 - focusY * scale));
+        img.style.transformOrigin = '0 0';
+        img.style.transform = 'translate(' + tx + 'px, ' + ty + 'px) scale(' + scale + ')';
+      }
+
+      if (img.complete && img.naturalWidth) {
+        apply();
+      } else {
+        img.addEventListener('load', apply);
+      }
+      window.addEventListener('resize', apply);
+    }
+
+    slides.forEach(layout);
+
+    if (slides.length < 2) return;
+    var current = 0;
+
+    function show(i) {
+      slides[current].classList.remove('activa');
+      current = (i + slides.length) % slides.length;
+      slides[current].classList.add('activa');
+    }
+
+    wrap.querySelector('.persona-foto-destacada-prev').addEventListener('click', function (e) {
+      e.preventDefault();
+      show(current - 1);
+    });
+    wrap.querySelector('.persona-foto-destacada-next').addEventListener('click', function (e) {
+      e.preventDefault();
+      show(current + 1);
+    });
+
+    var touchStartX = null;
+    var touchStartY = null;
+
+    wrap.addEventListener('touchstart', function (e) {
+      touchStartX = e.changedTouches[0].clientX;
+      touchStartY = e.changedTouches[0].clientY;
+    }, { passive: true });
+
+    wrap.addEventListener('touchend', function (e) {
+      if (touchStartX === null) return;
+      var dx = e.changedTouches[0].clientX - touchStartX;
+      var dy = e.changedTouches[0].clientY - touchStartY;
+      touchStartX = null;
+      touchStartY = null;
+      if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
+      show(dx < 0 ? current + 1 : current - 1);
+    }, { passive: true });
+  });
+  </script>
+<% end %>

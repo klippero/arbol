@@ -17,8 +17,8 @@
   <% end %>
 </header>
 
-<div class="hijos">
-  <div class="foto">
+<div class="hijos hijos-fotos">
+  <div class="foto foto-lista">
     <% if !@photo.date.blank? || !@photo.place.blank? %>
       <div class="fechaFoto">
         <%= IncompleteDate.new(date: @photo.date, accurate: @photo.dateAcc).to_s %>

@@ -16,15 +16,16 @@
         <%= @f.consorts[0].dates %>
       </div>
       <% if @f.consorts[0].childrenof && @f.consorts[0].childrenof.consorts.length > 0 %>
-        <%= link_to tree_familia_path(f: @f.consorts[0].childrenof.id) do %>
-          <div class="abuelos">
-            <%= @f.consorts[0].childrenof.etiqueta_progenitor_unico %><%= @f.consorts[0].childrenof.consorts[0].name_o_sin_identificar %>
-            <% if @f.consorts[0].childrenof.consorts.length > 1 %>
-              <%= image_tag('anillos.gif', :width => '18') %>
-              <%= @f.consorts[0].childrenof.consorts[1].name_o_sin_identificar %>
-            <% end %>
-          </div>
-        <% end %>
+        <% abuelos0 = @f.consorts[0].childrenof %>
+        <div class="abuelos">
+          <%= abuelos0.etiqueta_progenitor_unico %><%= link_to abuelos0.consorts[0].name_o_sin_identificar, tree_persona_path(p: abuelos0.consorts[0].id) %>
+          <% if abuelos0.consorts.length > 1 %>
+            <%= link_to image_tag('anillos.gif', :width => '18'), tree_familia_path(f: abuelos0.id) %>
+            <%= link_to abuelos0.consorts[1].name_o_sin_identificar, tree_persona_path(p: abuelos0.consorts[1].id) %>
+          <% else %>
+            <%= link_to image_tag('anillo.gif', :width => '13'), tree_familia_path(f: abuelos0.id) %>
+          <% end %>
+        </div>
       <% end %>
     </div>
   <% end %>
@@ -50,15 +51,16 @@
         <%= @f.consorts[1].dates %>
       </div>
       <% if @f.consorts[1].childrenof && @f.consorts[1].childrenof.consorts.length > 0 %>
-        <%= link_to tree_familia_path(f: @f.consorts[1].childrenof.id) do %>
-          <div class="abuelos">
-            <%= @f.consorts[1].childrenof.etiqueta_progenitor_unico %><%= @f.consorts[1].childrenof.consorts[0].name_o_sin_identificar %>
-            <% if @f.consorts[1].childrenof.consorts.length > 1 %>
-              <%= image_tag('anillos.gif', :width => '18') %>
-              <%= @f.consorts[1].childrenof.consorts[1].name_o_sin_identificar %>
-            <% end %>
-          </div>
-        <% end %>
+        <% abuelos1 = @f.consorts[1].childrenof %>
+        <div class="abuelos">
+          <%= abuelos1.etiqueta_progenitor_unico %><%= link_to abuelos1.consorts[0].name_o_sin_identificar, tree_persona_path(p: abuelos1.consorts[0].id) %>
+          <% if abuelos1.consorts.length > 1 %>
+            <%= link_to image_tag('anillos.gif', :width => '18'), tree_familia_path(f: abuelos1.id) %>
+            <%= link_to abuelos1.consorts[1].name_o_sin_identificar, tree_persona_path(p: abuelos1.consorts[1].id) %>
+          <% else %>
+            <%= link_to image_tag('anillo.gif', :width => '13'), tree_familia_path(f: abuelos1.id) %>
+          <% end %>
+        </div>
       <% end %>
     </div>
   <% end %>
@@ -73,17 +75,18 @@
     <%= link_to tree_persona_path(p: son.id) do %><div class="hijoNombre"><%= son.name_o_sin_identificar %></div><% end %>
     <div class="hijoFecha"><%= son.dates %></div>
     <% son.consortof.each do |family| %>
-      <%= link_to tree_familia_path(f: family.id) do %>
       <div class="conyuge">
         <% if family.consorts.length > 1 %>
-          <%= image_tag('anillos.gif', :width => '18') %>
-          <%= family.otherconsort( son ) %>
+          <%= link_to image_tag('anillos.gif', :width => '18'), tree_familia_path(f: family.id) %>
+          <% otro = family.firstOtherconsort(son) %>
+          <%= link_to otro.name_o_sin_identificar, tree_persona_path(p: otro.id) %>
         <% else %>
-          <%= image_tag('anillo.gif', :width => '13') %>
-          uniparental
+          <%= link_to tree_familia_path(f: family.id) do %>
+            <%= image_tag('anillo.gif', :width => '13') %>
+            uniparental
+          <% end %>
         <% end %>
       </div>
-      <% end %>
     <% end %>
   </div>
 <% end %>
@@ -98,18 +101,20 @@
   Fotos
   <%= render 'contour_mode_select', has_prota_contour: false, has_other_contour: has_other_contour, highlight_name: nil %>
   </div>
-  <div class="hijos">
+  <div class="hijos hijos-fotos">
   <% @photos.sort_by { |p| p.date || Date.new(0) }.each do |photo| %>
-    <div class="foto">
-      <div class="tituloFoto">
-        <%= link_to photo.title, tree_foto_path(id: photo.id, f: @f.id) %>
-      </div>
-      <% if !photo.date.blank? || !photo.place.blank? %>
-        <div class="fechaFoto">
-          <%= IncompleteDate.new(date:photo.date,accurate:photo.dateAcc).to_s %>
-          <%= photo.place %>
+    <div class="foto foto-lista">
+      <div class="fotoCabecera">
+        <div class="tituloFoto">
+          <%= link_to photo.title, tree_foto_path(id: photo.id, f: @f.id) %>
         </div>
-      <% end %>
+        <% if !photo.date.blank? || !photo.place.blank? %>
+          <div class="fechaFoto">
+            <%= IncompleteDate.new(date:photo.date,accurate:photo.dateAcc).to_s %>
+            <%= photo.place %>
+          </div>
+        <% end %>
+      </div>
       <%= render 'photo_contours', photo: photo, highlight_person: nil, image_link_path: tree_foto_path(id: photo.id, f: @f.id) %>
       <% if photo.owner_person || !photo.owner.blank? %>
         <div class="divOwner">

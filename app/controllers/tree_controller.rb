@@ -50,6 +50,7 @@ class TreeController < ApplicationController
     @p = Person.find(params[:p].to_i)
     @caminos = effective_person ? Person.paths_between(effective_person, @p) : []
     @filas_por_camino = @caminos.map { |camino| Person.parentesco_filas(camino) }
+    @parentesco = effective_person&.parentesco_con(@p)
   end
 
   def arbol
@@ -157,91 +158,7 @@ class TreeController < ApplicationController
   end
 
   def versiones
-    @versiones = [
-      {
-        version: "v4.2",
-        fecha: "en desarrollo",
-        actual: true,
-        cambios: [
-          "Nueva página /tree/print: listado completo de todas las personas en formato texto, pensado para imprimir",
-          "Las personas registradas sin nombre ni apellidos se indican como \"(sin identificar)\" en vez de dejar un hueco en blanco",
-          "Las familias uniparentales (un solo progenitor identificado) se señalan con la etiqueta \"Padre:\"/\"Madre:\" y, en el caso de los hijos con su propia familia uniparental, con un icono de un solo anillo y la palabra \"uniparental\""
-        ],
-        fixes: [
-          "La sección \"½ hermanos\" de la ficha de persona daba error cuando esa familia no tenía un segundo cónyuge registrado",
-          "Una persona nacida el 29 de febrero y ya fallecida rompía con error 500 la ficha de cualquiera relacionado con ella (padres, hermanos, cónyuge o hijos)"
-        ]
-      },
-      {
-        version: "v4.1",
-        fecha: "29/11/2026",
-        actual: false,
-        cambios: [
-          "Página \"Mis fotos\" con las fotos de las que eres propietario, ordenadas cronológicamente",
-          "Diagrama de parentesco: se prioriza el parentesco de sangre sobre el político cuando hay varios caminos posibles, y se muestran TODAS las relaciones cuando hay más de una (sangre y política a la vez, o varias de sangre)",
-          "Gestión de usuarios: listado, edición y borrado (solo administrador), con fecha del último acceso"
-        ],
-        fixes: [
-          "Los botones de borrar en todas las páginas de gestión ahora piden confirmación de verdad",
-          "Se puede alejar el zoom por debajo del 100% al recortar personas en una foto",
-          "El buscador de personas (home, menú y selectores) ya no distingue tildes",
-          "En fotos con varias personas, las etiquetas con el nombre ya no se solapan entre sí"
-        ]
-      },
-      {
-        version: "v4.0",
-        fecha: "1/11/2026",
-        actual: false,
-        cambios: [
-          "Identificación de usuarios con personas",
-          "Navegar la aplicación como si fuese otro usuario (solo para el administrador)",
-          "Relación de propiedad de foto con personas en lugar de texto",
-          "Diagrama de parentesco",
-          "Identificación del género sin necesidad de un diccionario completo",
-          "Nuevas relaciones: tío/tía política, bisabuelo, tatarabuelo"
-        ],
-        fixes: [
-          "Detección de parientes políticos",
-          "Si la persona buscada ya no existe se redirige a la home en vez de dar error"
-        ]
-      },
-      {
-        version: "v3.0",
-        fecha: "4/10/2026",
-        actual: false,
-        cambios: [
-          "Contornos de personas en las fotos: mostrar/ocultar por protagonista o para todos",
-          "El buscador y la home solo muestran personas con relación familiar (sanguínea o política)"
-        ],
-        fixes: [
-          "Fechas y edades en el listado de próximas fechas",
-          "Numeración y maquetación del listado de personas al pie de fotos"
-        ]
-      },
-      {
-        version: "v2.0",
-        fecha: "6/6/2026",
-        actual: false,
-        cambios: [
-          "Buscador de personas y listado de próximas fechas (nacimientos y defunciones)",
-          "Relación de primo segundo",
-          "Página individual de foto",
-          "Listado fluido de personas al pie de las fotos",
-          "Poder editar una foto sin tener que volver a subirla"
-        ],
-        fixes: [
-          "Fechas, fotos sin imagen, nombres y apellidos"
-        ]
-      },
-      {
-        version: "v1.0",
-        fecha: "11/7/2023",
-        actual: false,
-        cambios: [
-          "Versión original de la aplicación, hecha antes de usar IA: árbol genealógico, páginas de persona y familia, gestión de fotos y autenticación"
-        ]
-      }
-    ]
+    @versiones = VersionHistory::ALL
   end
 
   private

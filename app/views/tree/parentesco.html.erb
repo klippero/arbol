@@ -1,6 +1,9 @@
-<% content_for :title, "Parentesco con #{@p.fullname}" %>
+<% parentesco_identificado = @parentesco.presence_in(["Pariente", "Pariente político"]) ? nil : @parentesco %>
+<% titulo = "Tu parentesco con #{@p.fullname}" + (parentesco_identificado ? " (#{parentesco_identificado})" : "") %>
+<% content_for :title, titulo %>
 <%= render 'header' %>
-<h1 class="page-title">Parentesco con <%= @p.fullname %></h1>
+<%= link_to "← Volver", tree_persona_path(p: @p.id), class: "pagina-volver" %>
+<h1 class="page-title"><%= titulo %></h1>
 
 <% if @caminos.size > 1 %>
   <% etiquetas_base = @caminos.map { |camino| camino.any? { |paso| paso[:tipo] == :politica } ? "Parentesco político" : "Parentesco de sangre" } %>

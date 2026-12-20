@@ -1,110 +1,3 @@
-<div class="persona-info">
-  <% bd = IncompleteDate.new(date: @person.birthdate, accurate: @person.birthdateAcc) %>
-  <% dd = IncompleteDate.new(date: @person.death,     accurate: @person.deathAcc) %>
-  <% if @person.birthdate.present? || @person.birthplace.present? %>
-    <div class="persona-info-fila">
-      <span class="persona-info-label">Nacimiento</span>
-      <span class="persona-info-valor">
-        <%= bd.to_s %> <%= @person.birthplace %>
-        <% if !@person.fallecio? && bd.toStr.present? %>
-          (<%= bd.toStr %>)
-        <% end %>
-      </span>
-    </div>
-  <% end %>
-  <% if @person.death.present? || @person.deathplace.present? %>
-    <div class="persona-info-fila">
-      <span class="persona-info-label">Defunción</span>
-      <span class="persona-info-valor">
-        <%= dd.to_s %> <%= @person.deathplace %>
-        <% edad_al_morir = @person.birthdate.present? ? bd.to(dd)[:str] : nil %>
-        <% if edad_al_morir.present? %>
-          (+ <%= edad_al_morir %>)
-        <% end %>
-      </span>
-    </div>
-  <% end %>
-  <% if @person.comment.present? %>
-    <div class="persona-info-fila">
-      <span class="persona-info-label">Nota</span>
-      <span class="persona-info-valor"><%= @person.comment %></span>
-    </div>
-  <% end %>
-  <div class="persona-info-fila" style="justify-content: flex-end;">
-    <%= link_to "Apellidos", tree_apellidos_path(p: @person.id), class: "persona-info-apellidos" %>
-  </div>
-  <% if effective_person && effective_person != @person %>
-    <% rel = effective_person.relacionCon(@person) %>
-    <% parentesco =
-         if rel.kind != :ninguna
-           rel.to_s.capitalize
-         elsif Person.blood_related_to_ids(effective_person).include?(@person.id)
-           "Pariente"
-         elsif Person.related_to_ids(effective_person).include?(@person.id)
-           "Pariente político"
-         end %>
-    <% if parentesco %>
-      <div class="persona-info-fila" style="justify-content: flex-end;">
-        <%= link_to parentesco, tree_parentesco_path(p: @person.id), class: "apellidos-parentesco" %>
-      </div>
-    <% end %>
-  <% end %>
-</div>
-
-<% if !@person.childrenof.blank? && @person.childrenof.consorts.any? { |c| c.fullname.present? } %>
-  <div class="tituloSeccion">Padres</div>
-  <% f = @person.childrenof %>
-  <div class="progenitores">
-
-    <div class="progenitor">
-      <%= link_to tree_persona_path(p: f.consorts[0].id) do %>
-        <div class="nombreApellidos"><%= f.consorts[0].fullname_o_sin_identificar %></div>
-      <% end %>
-      <div class="nacimientoYdefuncion"><%= f.consorts[0].dates %></div>
-      <% if f.consorts[0].childrenof && f.consorts[0].childrenof.consorts.length > 0 %>
-        <%= link_to tree_familia_path(f: f.consorts[0].childrenof.id) do %>
-          <div class="abuelos">
-            <%= f.consorts[0].childrenof.etiqueta_progenitor_unico %><%= f.consorts[0].childrenof.consorts[0].name_o_sin_identificar %>
-            <% if f.consorts[0].childrenof.consorts.length > 1 %>
-              <%= image_tag('anillos.gif', :width => '18') %>
-              <%= f.consorts[0].childrenof.consorts[1].name_o_sin_identificar %>
-            <% end %>
-          </div>
-        <% end %>
-      <% end %>
-    </div>
-
-    <% if f.consorts.length > 1 %>
-      <div class="enlace">
-        <%= image_tag('anillos.gif', :width => '22') %>
-        <% if f.marriagedate %>
-          <br>
-          <span class="bodaTitulo"><%= IncompleteDate.new(date: f.marriagedate, accurate: f.marriagedateAcc).to_s %></span>
-        <% end %>
-      </div>
-
-      <div class="progenitor">
-        <%= link_to tree_persona_path(p: f.consorts[1].id) do %>
-          <div class="nombreApellidos"><%= f.consorts[1].fullname_o_sin_identificar %></div>
-        <% end %>
-        <div class="nacimientoYdefuncion"><%= f.consorts[1].dates %></div>
-        <% if f.consorts[1].childrenof && f.consorts[1].childrenof.consorts.length > 0 %>
-          <%= link_to tree_familia_path(f: f.consorts[1].childrenof.id) do %>
-            <div class="abuelos">
-              <%= f.consorts[1].childrenof.etiqueta_progenitor_unico %><%= f.consorts[1].childrenof.consorts[0].name_o_sin_identificar %>
-              <% if f.consorts[1].childrenof.consorts.length > 1 %>
-                <%= image_tag('anillos.gif', :width => '18') %>
-                <%= f.consorts[1].childrenof.consorts[1].name_o_sin_identificar %>
-              <% end %>
-            </div>
-          <% end %>
-        <% end %>
-      </div>
-    <% end %>
-
-  </div>
-<% end %>
-
 <% if !@person.childrenof.blank? && @person.childrenof.children.length > 1 %>
   <div class="tituloSeccion">
   Hermanos
@@ -118,17 +11,18 @@
       <%= link_to tree_persona_path(p: son.id) do %><div class="hijoNombre"><%= son.name_o_sin_identificar %></div><% end %>
       <div class="hijoFecha"><%= son.dates %></div>
       <% son.consortof.each do |family| %>
-        <%= link_to tree_familia_path(f: family.id) do %>
         <div class="conyuge">
           <% if family.consorts.length > 1 %>
-            <%= image_tag('anillos.gif', :width => '18') %>
-            <%= family.otherconsort( son ) %>
+            <%= link_to image_tag('anillos.gif', :width => '18', class: 'icono-anillos'), tree_familia_path(f: family.id) %>
+            <% otro = family.firstOtherconsort(son) %>
+            <%= link_to otro.name_o_sin_identificar, tree_persona_path(p: otro.id) %>
           <% else %>
-            <%= image_tag('anillo.gif', :width => '13') %>
-            uniparental
+            <%= link_to tree_familia_path(f: family.id) do %>
+              <%= image_tag('anillo.gif', :width => '13', class: 'icono-anillos') %>
+              uniparental
+            <% end %>
           <% end %>
         </div>
-        <% end %>
       <% end %>
     </div>
   <% end %>
@@ -140,15 +34,15 @@
   <% @person.childrenof.consorts.each do |consort| %>
     <% consort.consortof.each do |familia2| %>
       <% if familia2 != @person.childrenof  %>
+        <% otro_consorte = familia2.firstOtherconsort( consort ) %>
         <div class="tituloSeccion">
         &#189; hermanos (
-        <%= link_to tree_familia_path(f: familia2.id) do %>
-        <%= consort.name_o_sin_identificar %>
-        <% otro_consorte = familia2.firstOtherconsort( consort ) %>
+        <%= link_to consort.name_o_sin_identificar, tree_persona_path(p: consort.id) %>
         <% if otro_consorte %>
-          <%= image_tag('anillos.gif', :width => '18') %>
-          <%= otro_consorte.name_o_sin_identificar %>
-        <% end %>
+          <%= link_to image_tag('anillos.gif', :width => '18', class: 'icono-anillos'), tree_familia_path(f: familia2.id) %>
+          <%= link_to otro_consorte.name_o_sin_identificar, tree_persona_path(p: otro_consorte.id) %>
+        <% else %>
+          <%= link_to image_tag('anillo.gif', :width => '13', class: 'icono-anillos'), tree_familia_path(f: familia2.id) %>
         <% end %>)
         </div>
 
@@ -159,17 +53,18 @@
           <%= link_to tree_persona_path(p: son.id) do %><div class="hijoNombre"><%= son.name_o_sin_identificar %></div><% end %>
         <div class="hijoFecha"><%= son.dates %></div>
         <% son.consortof.each do |family| %>
-          <%= link_to tree_familia_path(f: family.id) do %>
           <div class="conyuge">
             <% if family.consorts.length > 1 %>
-              <%= image_tag('anillos.gif', :width => '18') %>
-              <%= family.otherconsort( son ) %>
+              <%= link_to image_tag('anillos.gif', :width => '18', class: 'icono-anillos'), tree_familia_path(f: family.id) %>
+              <% otro = family.firstOtherconsort(son) %>
+              <%= link_to otro.name_o_sin_identificar, tree_persona_path(p: otro.id) %>
             <% else %>
-              <%= image_tag('anillo.gif', :width => '13') %>
-              uniparental
+              <%= link_to tree_familia_path(f: family.id) do %>
+                <%= image_tag('anillo.gif', :width => '13', class: 'icono-anillos') %>
+                uniparental
+              <% end %>
             <% end %>
           </div>
-          <% end %>
         <% end %>
       </div>
     <% end %>

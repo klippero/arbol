@@ -1,9 +1,37 @@
 <% content_for :title, @p ? @p.fullname : 'Árbol genealógico' %>
 <%= render 'header' %>
-<h1 class="page-title"><%= @p.fullname %></h1>
+<% @person = @p %>
+<div class="persona-cabecera">
+  <div class="persona-cabecera-foto">
+    <h1 class="page-title"><%= @p.fullname %></h1>
+    <%= render 'foto_destacada', photos: @photos, person: @p %>
+  </div>
+  <div class="persona-cabecera-datos">
+    <%= render 'persona_datos' %>
+  </div>
+</div>
 
+<script>
+(function () {
+  var wrap = document.querySelector('.persona-cabecera');
+  if (!wrap) return;
+  var foto = wrap.querySelector('.persona-cabecera-foto');
+  var datos = wrap.querySelector('.persona-cabecera-datos');
+  if (!foto || !datos) return;
 
-    <% @person = @p %>
+  function ajustar() {
+    wrap.classList.remove('persona-cabecera-apilada');
+    var mismaFila = Math.abs(foto.getBoundingClientRect().top - datos.getBoundingClientRect().top) < 2;
+    if (mismaFila && datos.offsetHeight > foto.offsetHeight) {
+      wrap.classList.add('persona-cabecera-apilada');
+    }
+  }
+
+  ajustar();
+  window.addEventListener('resize', ajustar);
+})();
+</script>
+
 <%= render 'person_info' %>
 
 
@@ -13,11 +41,11 @@
   Hijos
   <% if familia.consorts.length > 1 %>
   (
-  <%= link_to tree_familia_path(f: familia.id) do %>
-  <%= @p.name_o_sin_identificar %>
-  <%= image_tag('anillos.gif', :width => '18') %>
-  <%= ( familia.firstOtherconsort( @p ).nil? ? '' : familia.firstOtherconsort( @p ).name_o_sin_identificar ) %>
-  <% end %>)
+  <%= link_to @p.name_o_sin_identificar, tree_persona_path(p: @p.id) %>
+  <%= link_to image_tag('anillos.gif', :width => '18', class: 'icono-anillos'), tree_familia_path(f: familia.id) %>
+  <% otro = familia.firstOtherconsort( @p ) %>
+  <%= link_to otro.name_o_sin_identificar, tree_persona_path(p: otro.id) %>
+  )
   <% end %>
   </div>
 
@@ -30,17 +58,18 @@
     <%= link_to tree_persona_path(p: son.id) do %><div class="hijoNombre"><%= son.name_o_sin_identificar %></div><% end %>
     <div class="hijoFecha"><%= son.dates %></div>
     <% son.consortof.each do |family| %>
-      <%= link_to tree_familia_path(f: family.id) do %>
       <div class="conyuge">
         <% if family.consorts.length > 1 %>
-          <%= image_tag('anillos.gif', :width => '18') %>
-          <%= family.otherconsort( son ) %>
+          <%= link_to image_tag('anillos.gif', :width => '18', class: 'icono-anillos'), tree_familia_path(f: family.id) %>
+          <% otro = family.firstOtherconsort(son) %>
+          <%= link_to otro.name_o_sin_identificar, tree_persona_path(p: otro.id) %>
         <% else %>
-          <%= image_tag('anillo.gif', :width => '13') %>
-          uniparental
+          <%= link_to tree_familia_path(f: family.id) do %>
+            <%= image_tag('anillo.gif', :width => '13', class: 'icono-anillos') %>
+            uniparental
+          <% end %>
         <% end %>
       </div>
-      <% end %>
     <% end %>
   </div>
 
