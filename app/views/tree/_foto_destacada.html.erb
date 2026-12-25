@@ -5,23 +5,69 @@
      [photo, pp.zoom_focus] if pp&.display_points&.any?
    } %>
 <% if fotos_con_contorno.any? %>
+  <% has_prota_contour = photos.any? { |photo| photo.people_photos.any? { |pp| pp.person_id == person.id && pp.display_points&.any? } } %>
+  <% has_other_contour = photos.any? { |photo| photo.people_photos.any? { |pp| pp.person_id != person.id && pp.display_points&.any? } } %>
   <div class="persona-foto-destacada" data-foto-destacada>
     <% fotos_con_contorno.each_with_index do |(photo, focus), i| %>
       <% edad = person.birthdate.present? && photo.date.present? ?
            IncompleteDate.new(date: person.birthdate, accurate: person.birthdateAcc)
-             .toStr(IncompleteDate.new(date: photo.date, accurate: photo.dateAcc)) : nil %>
+             .toStr(IncompleteDate.new(date: photo.date, accurate: photo.dateAcc)).presence : nil %>
+      <% dom_id = "hero-#{photo.id}" %>
+      <% pts_highlight_dest = photo.people_photos.find { |pp| pp.person_id == person.id }&.display_points %>
+      <% any_contour_dest = photo.people_photos.any? { |pp| pp.display_points&.any? } %>
       <%= link_to tree_foto_path(id: photo.id, p: person.id),
             class: "persona-foto-destacada-img#{i == 0 ? ' activa' : ''}",
-            data: { index: i, cx: focus[:cx], top: focus[:top], head_h: focus[:head_h], head_w: focus[:head_w] } do %>
+            data: { index: i, cx: focus[:cx], top: focus[:top], head_h: focus[:head_h], head_w: focus[:head_w], edad: edad, photo_wrap: dom_id } do %>
         <%= image_tag photo.image %>
-        <% if edad.present? %>
+        <svg class="persona-foto-destacada-svg" viewBox="0 0 100 100" preserveAspectRatio="none"
+             style="position:absolute;top:0;left:0;pointer-events:none;overflow:visible;">
+          <defs>
+            <mask id="dark-mask-<%= dom_id %>" x="0" y="0" width="100" height="100" maskUnits="userSpaceOnUse">
+              <rect width="100" height="100" fill="white"/>
+              <% photo.people_photos.each do |pp| %>
+                <% next unless pp.display_points&.any? %>
+                <polygon class="mask-hole"
+                         data-photo-id="<%= dom_id %>"
+                         data-person-id="<%= pp.person_id %>"
+                         points="<%= expand_polygon(pp.display_points, 2.0).map { |pt| "#{pt[0]},#{pt[1]}" }.join(' ') %>" fill="black"/>
+              <% end %>
+            </mask>
+          </defs>
+          <rect id="dark-rect-<%= dom_id %>"
+                width="100" height="100"
+                fill="rgba(0,0,0,0.45)"
+                mask="url(#dark-mask-<%= dom_id %>)"
+                data-has-prota="<%= pts_highlight_dest&.any? ? '1' : '0' %>"
+                data-has-any="<%= any_contour_dest ? '1' : '0' %>"
+                style="display:<%= any_contour_dest ? 'block' : 'none' %>;"/>
+        </svg>
+        <% if edad.present? && fotos_con_contorno.size <= 1 %>
           <span class="persona-foto-destacada-edad"><%= edad %></span>
         <% end %>
       <% end %>
     <% end %>
+    <div class="persona-foto-destacada-pie">
+      <% fotos_con_contorno.each_with_index do |(photo, _focus), i| %>
+        <% propietario = photo.owner_person ? photo.owner_person.name : photo.owner.presence %>
+        <% if propietario.present? %>
+          <span class="persona-foto-destacada-propietario<%= i == 0 ? ' activa' : '' %>" data-index="<%= i %>">foto de <%= propietario %></span>
+        <% end %>
+      <% end %>
+      <% if has_prota_contour || has_other_contour %>
+        <button type="button" class="persona-foto-destacada-ajustes" aria-label="Ajustar contornos" data-foto-destacada-ajustes>⚙</button>
+        <div class="persona-foto-destacada-menu" data-foto-destacada-menu hidden>
+          <%= render 'contour_mode_select', has_prota_contour: has_prota_contour, has_other_contour: has_other_contour, highlight_name: person.name %>
+        </div>
+      <% end %>
+    </div>
     <% if fotos_con_contorno.size > 1 %>
+      <% primera_foto, = fotos_con_contorno.first %>
+      <% primera_edad = person.birthdate.present? && primera_foto.date.present? ?
+           IncompleteDate.new(date: person.birthdate, accurate: person.birthdateAcc)
+             .toStr(IncompleteDate.new(date: primera_foto.date, accurate: primera_foto.dateAcc)).presence : nil %>
       <button type="button" class="persona-foto-destacada-prev" aria-label="Foto anterior">‹</button>
       <button type="button" class="persona-foto-destacada-next" aria-label="Foto siguiente">›</button>
+      <span class="persona-foto-destacada-contador" data-foto-destacada-contador><%= [primera_edad, "1/#{fotos_con_contorno.size}"].compact.join(' - ') %></span>
     <% end %>
   </div>
 
@@ -32,6 +78,7 @@
     function layout(slide) {
       var img = slide.querySelector('img');
       if (!img) return;
+      var svg = slide.querySelector('.persona-foto-destacada-svg');
       var cx = parseFloat(slide.dataset.cx);
       var top = parseFloat(slide.dataset.top);
       var headHByHeight = parseFloat(slide.dataset.headH);
@@ -80,6 +127,12 @@
         var ty = Math.min(0, Math.max(ch - ih * scale, ch / 2 - focusY * scale));
         img.style.transformOrigin = '0 0';
         img.style.transform = 'translate(' + tx + 'px, ' + ty + 'px) scale(' + scale + ')';
+        if (svg) {
+          svg.setAttribute('width', iw);
+          svg.setAttribute('height', ih);
+          svg.style.transformOrigin = '0 0';
+          svg.style.transform = img.style.transform;
+        }
       }
 
       if (img.complete && img.naturalWidth) {
@@ -92,13 +145,37 @@
 
     slides.forEach(layout);
 
+    var ajustesBtn = wrap.querySelector('[data-foto-destacada-ajustes]');
+    var menu = wrap.querySelector('[data-foto-destacada-menu]');
+    if (ajustesBtn && menu) {
+      ajustesBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        menu.hidden = !menu.hidden;
+      });
+      menu.addEventListener('click', function (e) { e.stopPropagation(); });
+      var menuSelect = menu.querySelector('select');
+      if (menuSelect) menuSelect.addEventListener('change', function () { menu.hidden = true; });
+      document.addEventListener('click', function () { menu.hidden = true; });
+    }
+
     if (slides.length < 2) return;
     var current = 0;
+    var contador = wrap.querySelector('[data-foto-destacada-contador]');
+    var propietarios = wrap.querySelectorAll('.persona-foto-destacada-propietario');
 
     function show(i) {
       slides[current].classList.remove('activa');
       current = (i + slides.length) % slides.length;
       slides[current].classList.add('activa');
+      propietarios.forEach(function (p) {
+        p.classList.toggle('activa', parseInt(p.dataset.index, 10) === current);
+      });
+      if (contador) {
+        var edad = slides[current].dataset.edad;
+        var texto = (current + 1) + '/' + slides.length;
+        contador.textContent = edad ? (edad + ' - ' + texto) : texto;
+      }
     }
 
     wrap.querySelector('.persona-foto-destacada-prev').addEventListener('click', function (e) {
@@ -127,6 +204,13 @@
       if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
       show(dx < 0 ? current + 1 : current - 1);
     }, { passive: true });
+
+    document.addEventListener('keydown', function (e) {
+      var tag = (document.activeElement && document.activeElement.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.key === 'ArrowRight') show(current + 1);
+      if (e.key === 'ArrowLeft') show(current - 1);
+    });
   });
   </script>
 <% end %>

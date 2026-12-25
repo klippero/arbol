@@ -1,0 +1,39 @@
+<%# locals: prefijo: (String, único por árbol en la página), grupos:, aristas:, persona_propia: (Person) %>
+<% unidad_por_dom_id = grupos.flat_map { |_nivel, unidades| unidades }.index_by { |u| u[:dom_id] } %>
+<div class="parentesco-tree" id="parentesco-tree-<%= prefijo %>">
+  <% grupos.each do |nivel, unidades| %>
+    <div class="parentesco-nivel" data-nivel="<%= nivel %>">
+      <% unidades.each do |unidad| %>
+        <% circulo_dom_id = "#{prefijo}-#{unidad[:dom_id]}-circulo" %>
+        <div id="<%= prefijo %>-<%= unidad[:dom_id] %>"
+             class="parentesco-unidad<%= unidad[:personas].size > 1 ? ' pareja' : '' %>">
+          <% unidad[:personas].each_with_index do |persona, idx| %>
+            <% if idx == 1 %>
+              <div class="parentesco-circulo" id="<%= circulo_dom_id %>"></div>
+            <% end %>
+            <div class="parentesco-nodo<%= persona == persona_propia ? ' propio' : '' %>" id="<%= prefijo %>-persona-<%= persona.id %>">
+              <%= link_to persona_nombre_lineas(persona), tree_persona_path(p: persona.id) %>
+            </div>
+          <% end %>
+        </div>
+        <% if unidad[:personas].size > 1 %>
+          <% unidad[:personas].each do |persona| %>
+            <span style="display:none"
+                  data-prev="<%= circulo_dom_id %>"
+                  data-tipo="union"
+                  data-destino-persona="<%= prefijo %>-persona-<%= persona.id %>"></span>
+          <% end %>
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
+  <% aristas.each do |arista| %>
+    <% unidad_origen = unidad_por_dom_id[arista[:ancestro_dom_id]] %>
+    <% origen_id = unidad_origen && unidad_origen[:personas].size > 1 ? "#{prefijo}-#{arista[:ancestro_dom_id]}-circulo" : "#{prefijo}-persona-#{arista[:ancestro_persona_id]}" %>
+    <span style="display:none"
+          data-prev="<%= prefijo %>-<%= arista[:ancestro_dom_id] %>"
+          data-tipo="sanguinea"
+          data-prev-persona="<%= origen_id %>"
+          data-destino-persona="<%= prefijo %>-persona-<%= arista[:hijo_persona_id] %>"></span>
+  <% end %>
+</div>

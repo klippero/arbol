@@ -1,0 +1,38 @@
+<% content_for :title, "Árbol genealógico de #{@p.fullname}" %>
+<%= render 'header' %>
+<%= link_to "← Volver", tree_persona_path(p: @p.id), class: "pagina-volver" %>
+<h1 class="page-title">Árbol genealógico de <%= @p.fullname %></h1>
+
+<% if @max_arriba > 0 || @max_abajo > 0 %>
+  <%= form_with url: tree_ascendientes_path, method: :get, local: true, class: "arbol-genealogico-controles" do %>
+    <%= hidden_field_tag :p, @p.id %>
+    <% if @max_arriba > 0 %>
+      <label class="arbol-genealogico-control">
+        Ascendientes:
+        <select name="arriba" onchange="this.form.submit()">
+          <% (0..@max_arriba).each do |n| %>
+            <option value="<%= n %>" <%= 'selected' if n == @arriba %>><%= n %> de <%= @max_arriba %> generaciones</option>
+          <% end %>
+        </select>
+      </label>
+    <% end %>
+    <% if @max_abajo > 0 %>
+      <label class="arbol-genealogico-control">
+        Descendientes:
+        <select name="abajo" onchange="this.form.submit()">
+          <% (0..@max_abajo).each do |n| %>
+            <option value="<%= n %>" <%= 'selected' if n == @abajo %>><%= n %> de <%= @max_abajo %> generaciones</option>
+          <% end %>
+        </select>
+      </label>
+    <% end %>
+  <% end %>
+<% end %>
+
+<% if @max_arriba == 0 && @max_abajo == 0 %>
+  <p class="apellidos-chain-resumen">No hay ascendientes ni descendientes registrados.</p>
+<% else %>
+  <%= render 'arbol_genealogico', prefijo: 'arbol', grupos: @grupos, aristas: @aristas, persona_propia: @p %>
+<% end %>
+
+<%= render 'arbol_tree_scripts' %>

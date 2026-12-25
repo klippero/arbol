@@ -1,16 +1,42 @@
 class VersionHistory
     ALL = [
         {
-            version: "v4.3",
-            fecha: "21/12/2026",
+            version: "v4.4",
+            fecha: "25/12/2026",
             actual: true,
             cambios: [
+                "Ficha de persona: la foto destacada pasa a ocupar el ancho completo cuando los datos no caben a su lado",
+                "Página de apellidos: resumen con el número de apellidos, generaciones y posición alcanzada en el linaje, y el apellido conocido más antiguo",
+                "Nueva página con el árbol genealógico (ascendientes y descendientes) de una persona, con el mismo diagrama que la página de parentesco, enlazada como \"árbol\" justo debajo de los apellidos en la ficha de persona"
+            ],
+            menores: [
+                "Página de versiones: los cambios menores se muestran en un apartado propio, entre los cambios principales y los fixes",
+                "Foto destacada de la ficha de persona: la edad y el número de foto se muestran juntos (por ejemplo \"33 años - 1/4\") en la esquina superior derecha, y de quién es la foto en la esquina inferior",
+                "Recuadro de la foto destacada más grande",
+                "Página de apellidos: los apellidos desconocidos consecutivos se agrupan en una sola línea con \"---\"",
+                "Ficha de persona: resumen de apellidos más compacto (por ejemplo \"hasta el 60 (<1859)\")",
+                "Foto destacada de la ficha de persona: se navega también con las flechas izquierda/derecha del teclado",
+                "Foto destacada de la ficha de persona: icono de ajustes junto al propietario para elegir qué contornos mostrar, y se aplican también a esa foto"
+            ],
+            fixes: [
+                "Ficha de persona en escritorio: quedaba demasiado espacio en blanco entre la foto y la tabla de datos cuando se apilaban",
+                "Diagrama de parentesco: en móvil, una relación entre hermanos podía mostrarse como si fuese una generación distinta",
+                "Foto destacada de la ficha de persona: cuando no se podía calcular la edad quedaba un guión suelto delante del contador (por ejemplo \"- 1/3\")"
+            ]
+        },
+        {
+            version: "v4.3",
+            fecha: "21/12/2026",
+            actual: false,
+            cambios: [
+                "Foto destacada de la ficha de persona: navegación con flechas (escritorio) o deslizando el dedo (móvil), y overlay con la edad en cada foto",
+                "Ficha de persona en escritorio: nacimiento, defunción, apellidos, relación y padres se muestran junto a la foto destacada, bajando debajo de ella si no caben al lado"
+            ],
+            menores: [
                 "El número de versión del menú y del pie de login/registro se coge automáticamente de esta página",
                 "Página de apellidos: enlace a toda la línea",
                 "Página de parentesco: título con el parentesco entre paréntesis",
                 "Enlace para volver en las páginas de apellidos y parentesco",
-                "Foto destacada de la ficha de persona: navegación con flechas (escritorio) o deslizando el dedo (móvil), y overlay con la edad en cada foto",
-                "Ficha de persona en escritorio: nacimiento, defunción, apellidos, relación y padres se muestran junto a la foto destacada, bajando debajo de ella si no caben al lado",
                 "Espacio junto a los iconos de anillos (pareja) en hijos y hermanos, para que no queden pegados a los nombres",
                 "Las fotos de la sección \"Fotos\" y la página de foto individual ocupan el ancho completo de la pantalla en móvil"
             ],

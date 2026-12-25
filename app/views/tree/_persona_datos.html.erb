@@ -24,27 +24,44 @@
       </span>
     </div>
   <% end %>
+  <% texto_apellidos = @person.apellidos_resumen_corto %>
+  <% if texto_apellidos %>
+    <div class="persona-info-fila">
+      <span class="persona-info-label">Apellidos</span>
+      <span class="persona-info-valor">
+        <%= link_to texto_apellidos, tree_apellidos_path(p: @person.id) %>
+      </span>
+    </div>
+  <% end %>
+  <div class="persona-info-fila">
+    <span class="persona-info-label">&nbsp;</span>
+    <span class="persona-info-valor">
+      <%= link_to "árbol", tree_ascendientes_path(p: @person.id) %>
+    </span>
+  </div>
+  <% if effective_person && effective_person != @person %>
+    <% parentesco = effective_person.parentesco_con(@person) %>
+    <% if parentesco %>
+      <div class="persona-info-fila">
+        <span class="persona-info-label">Relación</span>
+        <span class="persona-info-valor">
+          <%= link_to parentesco, tree_parentesco_path(p: @person.id) %>
+        </span>
+      </div>
+    <% end %>
+  <% end %>
   <% if @person.comment.present? %>
     <div class="persona-info-fila">
       <span class="persona-info-label">Nota</span>
       <span class="persona-info-valor"><%= @person.comment %></span>
     </div>
   <% end %>
-  <div class="persona-info-fila" style="justify-content: flex-end;">
-    <%= link_to "Apellidos", tree_apellidos_path(p: @person.id), class: "persona-info-apellidos" %>
-  </div>
-  <% if effective_person && effective_person != @person %>
-    <% parentesco = effective_person.parentesco_con(@person) %>
-    <% if parentesco %>
-      <div class="persona-info-fila" style="justify-content: flex-end;">
-        <%= link_to parentesco, tree_parentesco_path(p: @person.id), class: "apellidos-parentesco" %>
-      </div>
-    <% end %>
-  <% end %>
 </div>
 
 <% if !@person.childrenof.blank? && @person.childrenof.consorts.any? { |c| c.fullname.present? } %>
-  <div class="tituloSeccion">Padres</div>
+  <div class="tituloSeccion">
+    Padres
+  </div>
   <% f = @person.childrenof %>
   <div class="progenitores">
 

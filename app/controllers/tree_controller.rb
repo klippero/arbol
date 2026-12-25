@@ -46,6 +46,17 @@ class TreeController < ApplicationController
     @p = Person.find(params[:p].to_i)
   end
 
+  def ascendientes
+    @p = Person.find(params[:p].to_i)
+    resultado = @p.arbol_genealogico_limitado(arriba: (params[:arriba].presence || 2).to_i, abajo: (params[:abajo].presence || 2).to_i)
+    @grupos = resultado[:grupos]
+    @aristas = resultado[:aristas]
+    @max_arriba = resultado[:max_arriba]
+    @max_abajo = resultado[:max_abajo]
+    @arriba = resultado[:arriba]
+    @abajo = resultado[:abajo]
+  end
+
   def parentesco
     @p = Person.find(params[:p].to_i)
     @caminos = effective_person ? Person.paths_between(effective_person, @p) : []

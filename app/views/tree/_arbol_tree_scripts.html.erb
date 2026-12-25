@@ -1,0 +1,326 @@
+<%# dibuja las líneas de parentesco (flechas SVG) de cada .parentesco-tree de la
+    página, a partir de los elementos [data-prev] que cuelguen de él; lo usan
+    tanto la página de parentesco como el árbol de ascendientes de apellidos %>
+<script>
+// coloca cada unidad de "unidades" (en orden de documento, de izquierda a
+// derecha) según lo que pida calcularDeltaDeseado(unidad) en px (0 si no
+// tiene ninguna exigencia), pero sin dejar que invada el hueco de la unidad
+// anterior ya colocada: si el desplazamiento la acercaría demasiado (o la
+// cruzaría), se recorta al hueco mínimo disponible. Usa transform en vez de
+// margin-left: con margin, la propia unidad determina el ancho de su fila, y
+// "justify-content: safe center" la recentra con el nuevo ancho, cancelando
+// parte del desplazamiento ya aplicado; transform no afecta al layout (ni al
+// ancho que ve el centrado), así que el desplazamiento pedido se aplica
+// entero y en cualquier dirección, no solo empujando hacia la derecha
+function colocarFila(unidades, calcularDeltaDeseado) {
+  var GAP_MINIMO = 16;
+  var limiteIzquierdo = null;
+  unidades.forEach(function (unidad) {
+    var rect = unidad.getBoundingClientRect();
+    var delta = calcularDeltaDeseado(unidad) || 0;
+    var nuevoLeft = rect.left + delta;
+    if (limiteIzquierdo !== null && nuevoLeft < limiteIzquierdo) nuevoLeft = limiteIzquierdo;
+    var deltaAplicado = nuevoLeft - rect.left;
+    if (Math.abs(deltaAplicado) > 0.5) unidad.style.transform = 'translateX(' + deltaAplicado + 'px)';
+    limiteIzquierdo = nuevoLeft + rect.width + GAP_MINIMO;
+  });
+}
+
+// en las filas de ascendientes (data-nivel <= 0), alinea cada caja de forma
+// INDEPENDIENTE con su propio progenitor (o el círculo de la pareja de
+// progenitores), ya fijado en la fila de arriba (más antigua). Se recorre de
+// la generación más antigua hacia la raíz porque cada caja se alinea
+// respecto a la fila anterior, ya ajustada. Esto hace falta porque una
+// pareja (p.ej. Félix Rojo Alonso + Florinda Casares González) puede tener
+// DOS líneas de ascendientes distintas, una por cada cónyuge, que no tienen
+// por qué necesitar el mismo desplazamiento: mover a los dos cónyuges juntos,
+// en bloque, solo puede satisfacer a uno de los dos lados y el otro queda
+// torcido. Al moverlos por separado, dejando que el hueco entre ellos se
+// estire o encoja lo que haga falta, cada uno puede quedar recto bajo sus
+// propios padres a la vez. Tras mover las cajas de una fila, el círculo de
+// cada pareja se recoloca al punto medio entre sus dos cónyuges, por si ese
+// hueco se ha estirado
+function alinearAscendencia(tree) {
+  var filas = [...tree.querySelectorAll('.parentesco-nivel[data-nivel]')]
+    .filter(function (fila) { return parseInt(fila.dataset.nivel, 10) <= 0; })
+    .sort(function (a, b) { return parseInt(a.dataset.nivel, 10) - parseInt(b.dataset.nivel, 10); });
+  if (filas.length < 2) return;
+
+  var origenIdDeDestino = {};
+  tree.querySelectorAll('[data-prev]').forEach(function (marcador) {
+    if (marcador.dataset.tipo === 'union') return;
+    var origenId = marcador.dataset.prevPersona;
+    var destinoId = marcador.dataset.destinoPersona;
+    if (origenId && destinoId) origenIdDeDestino[destinoId] = origenId;
+  });
+
+  // hueco mínimo entre las dos cajas de una misma pareja: el que ya reservan
+  // su "gap" y el círculo en medio (6px + 14px + 6px, ver CSS), para que al
+  // estirarse no se solapen con el propio círculo
+  var GAP_PAREJA = 26;
+  // hueco mínimo entre unidades distintas (como el "gap" de .parentesco-nivel)
+  var GAP_UNIDADES = 24;
+
+  filas.forEach(function (fila) {
+    var limiteIzquierdo = null;
+    var unidadAnterior = null;
+    fila.querySelectorAll('.parentesco-nodo').forEach(function (caja) {
+      var unidadActual = caja.closest('.parentesco-unidad');
+      var rect = caja.getBoundingClientRect();
+      var origenId = origenIdDeDestino[caja.id];
+      var origenEl = origenId && document.getElementById(origenId);
+      var delta = 0;
+      if (origenEl) {
+        var centroActual = rect.left + rect.width / 2;
+        var objetivoRect = origenEl.getBoundingClientRect();
+        var centroObjetivo = objetivoRect.left + objetivoRect.width / 2;
+        delta = centroObjetivo - centroActual;
+      }
+      var nuevoLeft = rect.left + delta;
+      if (limiteIzquierdo !== null) {
+        var gapNecesario = unidadActual === unidadAnterior ? GAP_PAREJA : GAP_UNIDADES;
+        if (nuevoLeft < limiteIzquierdo + gapNecesario) nuevoLeft = limiteIzquierdo + gapNecesario;
+      }
+      var deltaAplicado = nuevoLeft - rect.left;
+      if (Math.abs(deltaAplicado) > 0.5) caja.style.transform = 'translateX(' + deltaAplicado + 'px)';
+      limiteIzquierdo = nuevoLeft + rect.width;
+      unidadAnterior = unidadActual;
+    });
+
+    fila.querySelectorAll('.parentesco-unidad.pareja').forEach(function (unidad) {
+      var circulo = unidad.querySelector('.parentesco-circulo');
+      var nodos = unidad.querySelectorAll('.parentesco-nodo');
+      if (!circulo || nodos.length !== 2) return;
+      var r0 = nodos[0].getBoundingClientRect();
+      var r1 = nodos[1].getBoundingClientRect();
+      // centrado en el HUECO entre los bordes que se miran, no entre los
+      // centros de las dos cajas: si una caja es mucho más ancha que la otra
+      // (p.ej. un nombre largo), centrar por centros deja el círculo pegado
+      // a la caja ancha en vez de en medio del hueco visible
+      var centroDeseado = (r0.right + r1.left) / 2;
+      var actual = circulo.getBoundingClientRect();
+      var centroActual = actual.left + actual.width / 2;
+      var delta = centroDeseado - centroActual;
+      if (Math.abs(delta) > 0.5) circulo.style.transform = 'translateX(' + delta + 'px)';
+    });
+  });
+}
+
+// cuando una familia tiene un único hijo, alinea a la familia entera para
+// que su círculo (o su única caja) quede centrado bajo ese hijo, ya fijado
+// en la fila de abajo (más profunda). Con varios hijos no se toca: no hay un
+// único "destino" claro bajo el que centrar a la familia. Se procesa de la
+// generación más profunda hacia la raíz (nivel >= 1) porque cada familia se
+// centra sobre SU hijo, que ya tiene su propia posición final calculada en
+// la iteración anterior de este mismo recorrido
+function alinearDescendencia(tree) {
+  var filas = [...tree.querySelectorAll('.parentesco-nivel[data-nivel]')]
+    .filter(function (fila) { return parseInt(fila.dataset.nivel, 10) >= 1; })
+    .sort(function (a, b) { return parseInt(b.dataset.nivel, 10) - parseInt(a.dataset.nivel, 10); });
+  if (filas.length < 2) return;
+
+  var hijosDeUnidad = {};
+  tree.querySelectorAll('[data-prev]').forEach(function (marcador) {
+    if (marcador.dataset.tipo === 'union') return;
+    var unidadId = marcador.dataset.prev;
+    var destinoId = marcador.dataset.destinoPersona;
+    if (!unidadId || !destinoId) return;
+    (hijosDeUnidad[unidadId] = hijosDeUnidad[unidadId] || []).push(destinoId);
+  });
+
+  for (var i = 0; i < filas.length - 1; i++) {
+    var filaHijo = filas[i];
+    var filaPadre = filas[i + 1];
+
+    colocarFila(filaPadre.querySelectorAll('.parentesco-unidad'), function (unidad) {
+      var hijosIds = hijosDeUnidad[unidad.id];
+      if (!hijosIds || hijosIds.length !== 1) return 0;
+      var hijoEl = document.getElementById(hijosIds[0]);
+      if (!hijoEl || hijoEl.closest('.parentesco-nivel') !== filaHijo) return 0;
+      var referencia = unidad.querySelector('.parentesco-circulo') || unidad.querySelector('.parentesco-nodo');
+      var actual = referencia.getBoundingClientRect();
+      var centroActual = actual.left + actual.width / 2;
+      var objetivoRect = hijoEl.getBoundingClientRect();
+      var centroObjetivo = objetivoRect.left + objetivoRect.width / 2;
+      return centroObjetivo - centroActual;
+    });
+  }
+}
+
+// la raíz (nivel 0) no entra en alinearDescendencia (solo procesa nivel >=
+// 1), para no deshacer el ajuste de alinearAscendencia si la raíz tiene
+// progenitores propios. Pero si la raíz tiene un único hijo, ese conector
+// quedaría torcido sin más: aquí se mueve el HIJO (no la raíz) para alinearlo
+// bajo ella, igual que hace alinearAscendencia con cada ancestro
+function alinearHijoUnicoDeRaiz(tree) {
+  var filaRaiz = tree.querySelector('.parentesco-nivel[data-nivel="0"]');
+  if (!filaRaiz) return;
+  var raiz = filaRaiz.querySelector('.parentesco-unidad');
+  if (!raiz) return;
+
+  var hijosDeRaiz = [];
+  tree.querySelectorAll('[data-prev]').forEach(function (marcador) {
+    if (marcador.dataset.tipo === 'union') return;
+    if (marcador.dataset.prev !== raiz.id) return;
+    if (marcador.dataset.destinoPersona) hijosDeRaiz.push(marcador.dataset.destinoPersona);
+  });
+  if (hijosDeRaiz.length !== 1) return;
+
+  var hijoEl = document.getElementById(hijosDeRaiz[0]);
+  if (!hijoEl) return;
+  var unidadHijo = hijoEl.closest('.parentesco-unidad');
+  if (!unidadHijo) return;
+  var filaHijo = unidadHijo.closest('.parentesco-nivel');
+  if (!filaHijo) return;
+  var referencia = raiz.querySelector('.parentesco-circulo') || raiz.querySelector('.parentesco-nodo');
+
+  colocarFila(filaHijo.querySelectorAll('.parentesco-unidad'), function (unidad) {
+    if (unidad !== unidadHijo) return 0;
+    var actual = hijoEl.getBoundingClientRect();
+    var centroActual = actual.left + actual.width / 2;
+    var objetivoRect = referencia.getBoundingClientRect();
+    var centroObjetivo = objetivoRect.left + objetivoRect.width / 2;
+    return centroObjetivo - centroActual;
+  });
+}
+
+// las pasadas de alineación mueven cajas con transform, que no afecta al
+// layout: si alguna acaba más a la izquierda que el propio borde del árbol,
+// queda recortada e inalcanzable (scrollLeft no puede bajar de 0, a
+// diferencia de cuando el desplazamiento se hacía con margin, que sí ensancha
+// el contenido y lo evita). Aquí, ya con todo colocado, se mide el desborde
+// real y se compensa con padding-left en el propio contenedor, que SÍ ensancha
+// el área de scroll y empuja todas las cajas (incluidas las que no se habían
+// movido) lo justo para que la más desbordada quede exactamente en el borde
+function corregirDesbordeIzquierdo(tree) {
+  var cajas = tree.querySelectorAll('.parentesco-nodo, .parentesco-circulo');
+  if (!cajas.length) return;
+  var treeRect = tree.getBoundingClientRect();
+  var minLeft = Infinity;
+  cajas.forEach(function (caja) {
+    var left = caja.getBoundingClientRect().left;
+    if (left < minLeft) minLeft = left;
+  });
+  var desborde = treeRect.left - minLeft;
+  if (desborde > 0.5) {
+    var paddingActual = parseFloat(getComputedStyle(tree).paddingLeft) || 0;
+    tree.style.paddingLeft = (paddingActual + desborde) + 'px';
+  }
+}
+
+window.addEventListener('load', function () {
+  document.querySelectorAll('.parentesco-tree').forEach(function (tree) {
+    alinearAscendencia(tree);
+    alinearDescendencia(tree);
+    alinearHijoUnicoDeRaiz(tree);
+    corregirDesbordeIzquierdo(tree);
+
+    var svgNS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('class', 'parentesco-svg');
+
+    var defs = document.createElementNS(svgNS, 'defs');
+    [['politica', '#cc8800'], ['sanguinea', '#999']].forEach(function (entry) {
+      var marker = document.createElementNS(svgNS, 'marker');
+      marker.setAttribute('id', tree.id + '-flecha-' + entry[0]);
+      marker.setAttribute('viewBox', '0 0 10 10');
+      marker.setAttribute('refX', '8');
+      marker.setAttribute('refY', '5');
+      marker.setAttribute('markerWidth', '6');
+      marker.setAttribute('markerHeight', '6');
+      marker.setAttribute('orient', 'auto-start-reverse');
+      var path = document.createElementNS(svgNS, 'path');
+      path.setAttribute('d', 'M0,0 L10,5 L0,10 z');
+      path.setAttribute('fill', entry[1]);
+      marker.appendChild(path);
+      defs.appendChild(marker);
+    });
+    svg.appendChild(defs);
+    tree.insertBefore(svg, tree.firstChild);
+
+    var treeRect = tree.getBoundingClientRect();
+
+    // punto donde el segmento entre el centro de "rect" y (haciaX, haciaY) corta
+    // el borde de "rect"; así la línea llega hasta el borde de cada caja en vez
+    // de hundirse hasta su centro (lo que la haría cruzar por encima del texto,
+    // aunque ahora el SVG se dibuje por delante de las cajas para no quedar
+    // nunca oculta detrás de ellas)
+    function puntoBorde(rect, haciaX, haciaY) {
+      var cx = rect.left + rect.width / 2;
+      var cy = rect.top + rect.height / 2;
+      var dx = haciaX - cx;
+      var dy = haciaY - cy;
+      if (rect.width === 0 || rect.height === 0 || (dx === 0 && dy === 0)) return { x: cx, y: cy };
+      var escala = Math.min(
+        dx !== 0 ? (rect.width / 2) / Math.abs(dx) : Infinity,
+        dy !== 0 ? (rect.height / 2) / Math.abs(dy) : Infinity
+      );
+      return { x: cx + dx * escala, y: cy + dy * escala };
+    }
+
+    tree.querySelectorAll('[data-prev]').forEach(function (nodo) {
+      var prevNodo = document.getElementById(nodo.dataset.prev);
+      if (!prevNodo) return;
+
+      var origenNodo = (nodo.dataset.prevPersona && document.getElementById(nodo.dataset.prevPersona)) || prevNodo;
+      var destinoNodo = (nodo.dataset.destinoPersona && document.getElementById(nodo.dataset.destinoPersona)) || nodo;
+
+      var a = origenNodo.getBoundingClientRect();
+      var b = destinoNodo.getBoundingClientRect();
+
+      var politica = nodo.dataset.tipo === 'politica';
+      var union = nodo.dataset.tipo === 'union';
+      var color = union ? '#cc8800' : (politica ? '#cc8800' : '#999');
+
+      var filaOrigen = origenNodo.closest('.parentesco-nivel');
+      var filaDestino = destinoNodo.closest('.parentesco-nivel');
+      var filasDistintas = filaOrigen && filaDestino && filaOrigen !== filaDestino;
+
+      var elemento;
+      if (union || !filasDistintas) {
+        // misma fila (o sin fila identificable): línea recta corta hasta el
+        // borde de cada caja, sin riesgo de cruzar otras cajas por el camino
+        var centroOrigenX = a.left + a.width / 2, centroOrigenY = a.top + a.height / 2;
+        var centroDestinoX = b.left + b.width / 2, centroDestinoY = b.top + b.height / 2;
+        var p1 = puntoBorde(a, centroDestinoX, centroDestinoY);
+        var p2 = puntoBorde(b, centroOrigenX, centroOrigenY);
+        elemento = document.createElementNS(svgNS, 'line');
+        elemento.setAttribute('x1', p1.x - treeRect.left);
+        elemento.setAttribute('y1', p1.y - treeRect.top);
+        elemento.setAttribute('x2', p2.x - treeRect.left);
+        elemento.setAttribute('y2', p2.y - treeRect.top);
+      } else {
+        // de una generación a la siguiente: en vez de una diagonal directa
+        // (que con muchos hermanos de tamaños desiguales puede atravesar por
+        // encima de otras cajas del camino), baja en vertical desde el borde
+        // inferior del origen, cruza en horizontal por el hueco entre niveles
+        // (ahí nunca hay cajas) y termina bajando en vertical hasta el borde
+        // superior del destino
+        var huecoArriba = filaOrigen.getBoundingClientRect().bottom;
+        var huecoAbajo = filaDestino.getBoundingClientRect().top;
+        var yMedio = (huecoArriba + huecoAbajo) / 2;
+
+        var startX = a.left + a.width / 2, startY = a.bottom;
+        var endX = b.left + b.width / 2, endY = b.top;
+
+        var puntos = [
+          [startX, startY],
+          [startX, yMedio],
+          [endX, yMedio],
+          [endX, endY],
+        ].map(function (p) { return (p[0] - treeRect.left) + ',' + (p[1] - treeRect.top); }).join(' ');
+
+        elemento = document.createElementNS(svgNS, 'polyline');
+        elemento.setAttribute('points', puntos);
+        elemento.setAttribute('fill', 'none');
+      }
+
+      elemento.setAttribute('stroke', color);
+      elemento.setAttribute('stroke-width', '2');
+      if (politica) elemento.setAttribute('stroke-dasharray', '5,4');
+      if (!union) elemento.setAttribute('marker-end', 'url(#' + tree.id + '-flecha-' + (politica ? 'politica' : 'sanguinea') + ')');
+      svg.appendChild(elemento);
+    });
+  });
+});
+</script>

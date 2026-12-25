@@ -6,16 +6,28 @@
     <div class="version-card<%= v[:actual] ? ' actual' : '' %>">
       <div class="version-header">
         <span class="version-numero"><%= v[:version] %></span>
-        <% if v[:actual] %>
+        <% if v[:en_desarrollo] %>
+          <span class="version-badge version-badge-desarrollo">En desarrollo</span>
+        <% elsif v[:actual] %>
           <span class="version-badge">Actual</span>
         <% end %>
-        <span class="version-fecha"><%= v[:fecha] %></span>
+        <% unless v[:en_desarrollo] %>
+          <span class="version-fecha"><%= v[:fecha] %></span>
+        <% end %>
       </div>
       <ul class="version-cambios">
         <% v[:cambios].each do |cambio| %>
           <li><%= cambio %></li>
         <% end %>
       </ul>
+      <% if v[:menores].present? %>
+        <p class="version-fixes-titulo">Cambios menores:</p>
+        <ul class="version-cambios version-menores">
+          <% v[:menores].each do |menor| %>
+            <li><%= menor %></li>
+          <% end %>
+        </ul>
+      <% end %>
       <% if v[:fixes].present? %>
         <p class="version-fixes-titulo">Fixes:</p>
         <ul class="version-cambios version-fixes">

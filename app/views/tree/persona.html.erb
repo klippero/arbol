@@ -1,9 +1,9 @@
 <% content_for :title, @p ? @p.fullname : 'Árbol genealógico' %>
 <%= render 'header' %>
 <% @person = @p %>
+<h1 class="page-title"><%= @p.fullname %></h1>
 <div class="persona-cabecera">
   <div class="persona-cabecera-foto">
-    <h1 class="page-title"><%= @p.fullname %></h1>
     <%= render 'foto_destacada', photos: @photos, person: @p %>
   </div>
   <div class="persona-cabecera-datos">
@@ -17,12 +17,23 @@
   if (!wrap) return;
   var foto = wrap.querySelector('.persona-cabecera-foto');
   var datos = wrap.querySelector('.persona-cabecera-datos');
+  var titulo = wrap.previousElementSibling;
   if (!foto || !datos) return;
 
   function ajustar() {
-    wrap.classList.remove('persona-cabecera-apilada');
+    wrap.classList.remove('persona-cabecera-apilada', 'persona-cabecera-dos-columnas');
     var mismaFila = Math.abs(foto.getBoundingClientRect().top - datos.getBoundingClientRect().top) < 2;
-    if (mismaFila && datos.offsetHeight > foto.offsetHeight) {
+    // el nombre ya no forma parte de ninguna de las dos columnas, pero cuenta
+    // como "altura de la foto" a efectos de esta comparación: antes el nombre
+    // iba dentro de la columna de la foto, y conservar el mismo umbral evita
+    // que páginas que antes se veían en dos columnas pasen a apilarse
+    var alturaFoto = foto.offsetHeight + (titulo ? titulo.offsetHeight : 0);
+    if (mismaFila && datos.offsetHeight <= alturaFoto) {
+      // en dos columnas (escritorio): los datos van a la izquierda y la foto a la derecha
+      wrap.classList.add('persona-cabecera-dos-columnas');
+    } else {
+      // apilada: ya sea porque los datos no caben al lado (no mismaFila) o porque
+      // son más altos que la foto; en ambos casos la foto pasa a ancho completo
       wrap.classList.add('persona-cabecera-apilada');
     }
   }

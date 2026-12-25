@@ -3,19 +3,34 @@
 <%= link_to "← Volver", tree_persona_path(p: @p.id), class: "pagina-volver" %>
 <h1 class="page-title">Apellidos de <%= @p.fullname %></h1>
 
+<% texto_apellidos = @p.apellidos_resumen_texto(mostrar_generaciones: true) %>
+<% if texto_apellidos %>
+  <p class="apellidos-chain-resumen"><%= texto_apellidos %></p>
+<% end %>
+
+<% grupos = []
+   @p.apellidos_genealogicos.each_with_index do |(ap, person), idx|
+     if ap == '---' && grupos.last && grupos.last[:desconocido]
+       grupos.last[:fin] = idx
+     else
+       grupos << { desconocido: ap == '---', inicio: idx, fin: idx, ap: ap, person: person }
+     end
+   end %>
 <div class="apellidos-chain-wrap">
   <ol class="apellidos-chain-list">
-    <% @p.apellidos_genealogicos.each do |ap, person| %>
-      <li class="<%= ap == '---' ? 'apellidos-chain-unknown' : '' %>">
-        <% if person %>
-          <%= link_to tree_persona_path(p: person.id) do %>
-            <%= ap %>
-            <% if person != @p && person.fullname.present? %>
-              <span class="apellidos-chain-info">(<%= person.fullname %><%= person.dates_sin_edad.present? ? ", #{person.dates_sin_edad}" : "" %>)</span>
+    <% grupos.each do |g| %>
+      <li class="<%= g[:desconocido] ? 'apellidos-chain-unknown' : '' %>" value="<%= g[:inicio] + 1 %>">
+        <% if g[:desconocido] %>
+          ---
+        <% elsif g[:person] %>
+          <%= link_to tree_persona_path(p: g[:person].id) do %>
+            <%= g[:ap] %>
+            <% if g[:person] != @p && g[:person].fullname.present? %>
+              <span class="apellidos-chain-info">(<%= g[:person].fullname %><%= g[:person].dates_sin_edad.present? ? ", #{g[:person].dates_sin_edad}" : "" %>)</span>
             <% end %>
           <% end %>
         <% else %>
-          <%= ap %>
+          <%= g[:ap] %>
         <% end %>
       </li>
     <% end %>

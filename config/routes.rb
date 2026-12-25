@@ -8,6 +8,7 @@ Rails.application.routes.draw do
   get 'tree/fechas', to: 'tree#fechas', as: :tree_fechas
   get 'tree/personas_buscar', to: 'tree#personas_buscar', as: :tree_personas_buscar
   get 'tree/apellidos', to: 'tree#apellidos', as: :tree_apellidos
+  get 'tree/ascendientes', to: 'tree#ascendientes', as: :tree_ascendientes
   get 'tree/parentesco', to: 'tree#parentesco', as: :tree_parentesco
   get 'tree/arbol', to: 'tree#arbol', as: :tree_arbol
   get 'tree/mis_fotos', to: 'tree#mis_fotos', as: :tree_mis_fotos

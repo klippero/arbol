@@ -840,6 +840,167 @@ class Person < ApplicationRecord
         apellidos_rec(Set.new).reverse.drop_while { |ap, _| ap == '---' }.reverse
     end
 
+    # número de apellidos del linaje genealógico y la persona con la fecha de
+    # nacimiento más antigua entre ellos (para mostrar un resumen en la ficha)
+    def apellidos_resumen
+        chain_completa = apellidos_genealogicos
+        chain = chain_completa.reject { |ap, _| ap == '---' }
+        personas = chain.map { |_, persona| persona }.compact.uniq
+        mas_antigua = personas.select { |persona| persona.birthdate.present? }.min_by(&:birthdate)
+        # cada generación hacia atrás dobla el nº de posiciones posibles (zip_merge),
+        # así que la posición más profunda alcanzada indica cuántas generaciones hay;
+        # se suma 1 para contar también la generación de la propia persona
+        generaciones = chain_completa.size > 0 ? Math.log2(chain_completa.size).ceil + 1 : 0
+        { total: chain.size, ultima_posicion: chain_completa.size, generaciones: generaciones, persona_mas_antigua: mas_antigua }
+    end
+
+    # texto para mostrar el resumen de apellidos_resumen, por ejemplo:
+    # "30 apellidos, hasta la posición 1544, el más antiguo de 1738"
+    def apellidos_resumen_texto(mostrar_generaciones: false)
+        resumen = apellidos_resumen
+        return nil if resumen[:total] == 0
+
+        texto = "#{resumen[:total]} apellido#{resumen[:total] == 1 ? '' : 's'}"
+        if mostrar_generaciones
+            texto += ", #{resumen[:generaciones]} generaci#{resumen[:generaciones] == 1 ? 'ón' : 'ones'}"
+        end
+        texto += ", hasta la posición #{resumen[:ultima_posicion]}"
+        if resumen[:persona_mas_antigua]
+            antigua = resumen[:persona_mas_antigua]
+            texto += ", el más antiguo de #{antigua.birthdate.year}"
+        end
+        texto
+    end
+
+    # versión compacta del resumen, para la ficha de persona, por ejemplo: "hasta el 60 (<1859)"
+    def apellidos_resumen_corto
+        resumen = apellidos_resumen
+        return nil if resumen[:total] == 0
+
+        texto = "hasta el #{resumen[:ultima_posicion]}"
+        if resumen[:persona_mas_antigua]
+            texto += " (<#{resumen[:persona_mas_antigua].birthdate.year})"
+        end
+        texto
+    end
+
+    # construye el árbol de ascendientes en el mismo formato que parentesco_filas
+    # (agrupado por nivel, con "unidades" = pareja de progenitores o persona suelta),
+    # para dibujarlo con el mismo diagrama que la página de parentesco. Se poda en
+    # cuanto no hay más padres registrados; no limita la profundidad. A diferencia
+    # de parentesco_filas (un único camino), aquí una misma unidad puede tener dos
+    # aristas de entrada (una por cada progenitor con ascendencia propia conocida),
+    # así que las aristas se devuelven aparte en vez de ir colgadas de cada unidad.
+    # Devuelve [grupos, aristas], con grupos: [[nivel, [unidad, ...]], ...] (de más
+    # antiguo a más reciente) y aristas: [{ ancestro_dom_id:, ancestro_persona_id:,
+    # hijo_persona_id: }, ...]
+    def arbol_ascendientes
+        dom_id_raiz = "p-#{id}"
+        unidades_por_nivel = Hash.new { |h, k| h[k] = [] }
+        unidades_por_nivel[0] << { dom_id: dom_id_raiz, personas: [self] }
+        dom_id_de_familia = {}
+        aristas = []
+        visited = Set.new([id])
+
+        cola = [[self, 0]]
+        until cola.empty?
+            persona, nivel = cola.shift
+            familia = persona.childrenof
+            padres = familia&.consorts.to_a || []
+            next if padres.empty?
+
+            dom_id_padres = (dom_id_de_familia[familia.id] ||= "f-#{familia.id}")
+            unless unidades_por_nivel[nivel - 1].any? { |u| u[:dom_id] == dom_id_padres }
+                unidades_por_nivel[nivel - 1] << { dom_id: dom_id_padres, personas: padres }
+            end
+
+            aristas << { ancestro_dom_id: dom_id_padres, ancestro_persona_id: padres.first.id, hijo_persona_id: persona.id }
+
+            padres.each do |padre|
+                next if visited.include?(padre.id)
+                visited << padre.id
+                cola << [padre, nivel - 1]
+            end
+        end
+
+        [unidades_por_nivel.sort_by { |nivel, _| nivel }, aristas]
+    end
+
+    # igual que arbol_ascendientes pero hacia abajo: cada "unidad" es una familia
+    # (sus progenitores) o una persona suelta sin pareja, y de cada familia pueden
+    # salir varios hijos (no es binario, se ramifica). Si la persona tuvo más de
+    # una pareja, aparece en una unidad distinta por cada familia suya. Devuelve
+    # [grupos, aristas] con el mismo formato que arbol_ascendientes.
+    def arbol_descendientes
+        unidades_por_nivel = Hash.new { |h, k| h[k] = [] }
+        aristas = []
+        visited_familias = Set.new
+
+        agregar = lambda do |persona, nivel, origen_dom_id, origen_persona_id|
+            familias = persona.consortof.to_a.reject { |f| visited_familias.include?(f.id) }
+
+            if familias.empty?
+                dom_id = "p-#{persona.id}"
+                unidades_por_nivel[nivel] << { dom_id: dom_id, personas: [persona] }
+                aristas << { ancestro_dom_id: origen_dom_id, ancestro_persona_id: origen_persona_id, hijo_persona_id: persona.id } if origen_dom_id
+                next
+            end
+
+            familias.each do |familia|
+                visited_familias << familia.id
+                dom_id = "f-#{familia.id}"
+                unidades_por_nivel[nivel] << { dom_id: dom_id, personas: familia.consorts }
+                aristas << { ancestro_dom_id: origen_dom_id, ancestro_persona_id: origen_persona_id, hijo_persona_id: persona.id } if origen_dom_id
+
+                familia.children.sort_by { |hijo| hijo.birthorder || 99 }.each do |hijo|
+                    agregar.call(hijo, nivel + 1, dom_id, familia.consorts.first.id)
+                end
+            end
+        end
+
+        agregar.call(self, 0, nil, nil)
+
+        [unidades_por_nivel.sort_by { |nivel, _| nivel }, aristas]
+    end
+
+    # junta arbol_ascendientes y arbol_descendientes en un único árbol, con la
+    # propia persona en el centro: el nivel 0 de ascendientes (ella sola) se
+    # descarta porque descendientes ya la incluye en su nivel 0 (sola o con su
+    # pareja), y el resto de niveles de ascendientes quedan por encima (números
+    # negativos) y los de descendientes por debajo (positivos)
+    def arbol_genealogico
+        grupos_asc, aristas_asc = arbol_ascendientes
+        grupos_desc, aristas_desc = arbol_descendientes
+
+        unidades_por_nivel = Hash.new { |h, k| h[k] = [] }
+        grupos_asc.each { |nivel, unidades| unidades_por_nivel[nivel] = unidades unless nivel == 0 }
+        grupos_desc.each { |nivel, unidades| unidades_por_nivel[nivel] = unidades }
+
+        [unidades_por_nivel.sort_by { |nivel, _| nivel }, aristas_asc + aristas_desc]
+    end
+
+    # igual que arbol_genealogico, pero recortado a como mucho "arriba" niveles de
+    # ascendientes y "abajo" niveles de descendientes (para no desplegar de entrada
+    # árboles enormes); arriba/abajo se ajustan al máximo real disponible. Devuelve
+    # un hash con :grupos y :aristas ya recortados, :max_arriba/:max_abajo (el total
+    # de niveles que existen de verdad, para que la vista pueda ofrecer "ampliar
+    # hasta N") y :arriba/:abajo con los valores finalmente aplicados
+    def arbol_genealogico_limitado(arriba:, abajo:)
+        grupos, aristas = arbol_genealogico
+        niveles = grupos.map(&:first)
+        max_arriba = niveles.select { |n| n < 0 }.map(&:abs).max || 0
+        max_abajo = niveles.select { |n| n > 0 }.max || 0
+
+        arriba = arriba.clamp(0, max_arriba)
+        abajo = abajo.clamp(0, max_abajo)
+
+        grupos_recortados = grupos.select { |nivel, _| nivel >= -arriba && nivel <= abajo }
+        personas_incluidas = grupos_recortados.flat_map { |_nivel, unidades| unidades.flat_map { |u| u[:personas].map(&:id) } }.to_set
+        aristas_recortadas = aristas.select { |a| personas_incluidas.include?(a[:hijo_persona_id]) && personas_incluidas.include?(a[:ancestro_persona_id]) }
+
+        { grupos: grupos_recortados, aristas: aristas_recortadas, max_arriba: max_arriba, max_abajo: max_abajo, arriba: arriba, abajo: abajo }
+    end
+
     protected
 
     # Si no tiene apellido 1, toma el apellido 2 y lo separa en dos por el primer espacio.

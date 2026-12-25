@@ -3,30 +3,6 @@
 <% if photo.image.attached? %>
   <% pts_highlight = highlight_person && pp_by_person[highlight_person.id]&.display_points %>
   <% any_contour = pts_highlight&.any? || photo.people_photos.any? { |pp| pp.display_points&.any? } %>
-  <% exp_poly = lambda { |pts, d|
-       n = pts.length
-       next pts if n < 3
-       # winding: shoelace signed area (>0 = CW in SVG y-down coords)
-       area2 = 0.0
-       n.times { |i| j = (i+1)%n; area2 += pts[i][0]*pts[j][1] - pts[j][0]*pts[i][1] }
-       s = area2 >= 0 ? 1.0 : -1.0   # 1 = CW → right-perp is outward
-       res = []
-       n.times { |i|
-         p0, p1, p2 = pts[(i-1+n)%n], pts[i], pts[(i+1)%n]
-         ax, ay = p1[0]-p0[0], p1[1]-p0[1]; la = Math.sqrt(ax*ax+ay*ay)
-         bx, by = p2[0]-p1[0], p2[1]-p1[1]; lb = Math.sqrt(bx*bx+by*by)
-         if la < 1e-10 || lb < 1e-10; res << p1; next; end
-         ax /= la; ay /= la; bx /= lb; by /= lb
-         # outward normals (right-perp for CW, left-perp for CCW)
-         n1x, n1y = s*ay, -s*ax
-         n2x, n2y = s*by, -s*bx
-         # miter offset: move d units perpendicular to each edge
-         denom = 1.0 + n1x*n2x + n1y*n2y
-         sc = denom.abs > 0.15 ? [d / denom, d * 4.0].min : d
-         res << [p1[0] + (n1x+n2x)*sc, p1[1] + (n1y+n2y)*sc]
-       }
-       res
-     } %>
   <div style="position:relative; display:inline-block; max-width:100%;" data-photo-wrap="<%= photo.id %>">
     <% if image_link_path %>
       <%= link_to image_link_path do %>
@@ -47,7 +23,7 @@
             <polygon class="mask-hole"
                      data-photo-id="<%= photo.id %>"
                      data-person-id="<%= pp.person_id %>"
-                     points="<%= exp_poly.call(pp.display_points, 2.0).map { |pt| "#{pt[0]},#{pt[1]}" }.join(' ') %>" fill="black"/>
+                     points="<%= expand_polygon(pp.display_points, 2.0).map { |pt| "#{pt[0]},#{pt[1]}" }.join(' ') %>" fill="black"/>
           <% end %>
         </mask>
       </defs>
@@ -64,7 +40,7 @@
           <polygon class="hover-poly"
                    data-photo-id="<%= photo.id %>"
                    data-person-id="<%= pp.person_id %>"
-                   points="<%= exp_poly.call(poly_pts, 2.0).map { |pt| "#{pt[0]},#{pt[1]}" }.join(' ') %>"
+                   points="<%= expand_polygon(poly_pts, 2.0).map { |pt| "#{pt[0]},#{pt[1]}" }.join(' ') %>"
                    fill="none" stroke="none"/>
         <% end %>
       <% end %>

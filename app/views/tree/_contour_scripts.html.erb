@@ -234,18 +234,21 @@ function positionLabel(photoId, personId) {
 window.addEventListener('load', function() {
   var mode = getContourMode();
 
-  var sel = document.getElementById('contour-mode-select');
-  if (sel) {
+  var selects = document.querySelectorAll('.contour-mode-select');
+  selects.forEach(function (sel) {
     var available = Array.prototype.map.call(sel.options, function (o) { return o.value; });
     if (available.indexOf(mode) === -1) {
       mode = available.indexOf('all') !== -1 ? 'all' : (available.indexOf('prota') !== -1 ? 'prota' : 'none');
     }
+  });
+  selects.forEach(function (sel) {
     sel.value = mode;
     sel.addEventListener('change', function() {
       setContourMode(sel.value);
       applyContourMode(sel.value);
+      selects.forEach(function (otro) { if (otro !== sel) otro.value = sel.value; });
     });
-  }
+  });
 
   applyContourMode(mode);
 });
